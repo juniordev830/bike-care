@@ -1,5 +1,7 @@
 # Bike Care
 
+**Navegação** · [Requisitos](#requisitos) · [Interface original preservada](#interface-original-preservada) · [Nova biblioteca de domínio](#nova-biblioteca-de-domínio) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
+
 Ferramenta local em Kotlin para acompanhar quilometragem e manutenção de bicicletas. A nova biblioteca mantém histórico imutável de pedais, componentes, serviços, alertas de revisão e snapshots TSV. **Intervalos são configurados pelo ciclista e não substituem o manual do fabricante.**
 
 ## Requisitos
@@ -64,3 +66,9 @@ A biblioteca passou a oferecer `BikeCare.monthlyMileage(state)`, que retorna um 
 Consulte o [guia de validação e manutenção](docs/GUIA_DE_VALIDACAO.md) para reproduzir testes, entender as limitações e revisar mudanças com segurança.
 
 A importação de snapshots TSV agora é limitada a 1 MB em bytes UTF-8 e rejeita linhas em branco dentro do arquivo. O encerramento normal com uma quebra de linha permanece válido. Assim, registros adulterados ou excessivamente grandes não passam silenciosamente pela restauração do histórico de manutenção.
+
+## Código e roteiro de estudo
+
+Como você calcula a quilometragem desde a instalação de um componente quando existem pedais antes dessa data? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
+
+Mantido por [João Junior](https://github.com/juniordev830).
