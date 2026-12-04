@@ -33,6 +33,7 @@ data class BikeStats(
 )
 
 object BikeCare {
+    private const val MAX_SNAPSHOT_BYTES = 1_000_000
     fun create(id: String, name: String, odometerKm: Long): BikeState {
         checkText(id, "ID", 40)
         checkText(name, "Nome", 100)
@@ -192,23 +193,35 @@ object BikeCare {
     /** Versioned TSV: tabs, newlines and control characters are rejected in user fields. */
     fun toTsv(state: BikeState): String {
         validate(state)
-        val lines = mutableListOf("BIKECARE\t1", "BIKE\t${state.id}\t${state.name}\t${state.odometerKm}")
+        val result = StringBuilder()
+        var bytes = 0
+        fun appendRow(row: String) {
+            // Each exported record is followed by one UTF-8 newline byte.
+            checkSnapshotSize(row.length)
+            bytes += row.toByteArray(Charsets.UTF_8).size + 1
+            checkSnapshotSize(bytes)
+            result.append(row).append('\n')
+        }
+        appendRow("BIKECARE\t1")
+        appendRow("BIKE\t${state.id}\t${state.name}\t${state.odometerKm}")
         state.components.forEach {
-            lines += "COMPONENT\t${it.name}\t${it.intervalKm}\t${it.lastServiceKm}\t${it.warningKm}"
+            appendRow("COMPONENT\t${it.name}\t${it.intervalKm}\t${it.lastServiceKm}\t${it.warningKm}")
         }
         state.rides.forEach {
-            lines += "RIDE\t${it.date}\t${it.distanceKm}\t${it.odometerKm}"
+            appendRow("RIDE\t${it.date}\t${it.distanceKm}\t${it.odometerKm}")
         }
         state.services.forEach {
-            lines += "SERVICE\t${it.date}\t${it.component}\t${it.odometerKm}\t${it.note}"
+            appendRow("SERVICE\t${it.date}\t${it.component}\t${it.odometerKm}\t${it.note}")
         }
-        return lines.joinToString("\n", postfix = "\n")
+        return result.toString()
+    }
+
+    private fun checkSnapshotSize(bytes: Int) {
+        require(bytes <= MAX_SNAPSHOT_BYTES) { "Snapshot TSV excede 1 MB" }
     }
 
     fun fromTsv(contents: String): BikeState {
-        require(contents.toByteArray(Charsets.UTF_8).size <= 1_000_000) {
-            "Snapshot TSV excede 1 MB"
-        }
+        checkSnapshotSize(contents.toByteArray(Charsets.UTF_8).size)
         val rawLines = contents.lines()
         val lines = if (rawLines.lastOrNull() == "") rawLines.dropLast(1) else rawLines
         require(lines.none { it.isEmpty() }) { "Snapshot contém linha vazia inesperada" }

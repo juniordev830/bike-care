@@ -51,7 +51,7 @@ kotlinc BikeCare.kt BikeCareTests.kt -include-runtime -d bike-tests.jar
 java -jar bike-tests.jar
 ```
 
-O GitHub Actions compila e executa a interface original e os 26 cenários da biblioteca. Os testes incluem validações, overflow, imutabilidade, histórico, manutenção, simulação e persistência.
+O GitHub Actions compila e executa a interface original e a suíte da biblioteca. Os testes incluem validações, overflow, imutabilidade, histórico, manutenção, simulação e persistência.
 
 ## Limitações
 
@@ -65,7 +65,7 @@ A biblioteca passou a oferecer `BikeCare.monthlyMileage(state)`, que retorna um 
 
 Consulte o [guia de validação e manutenção](docs/GUIA_DE_VALIDACAO.md) para reproduzir testes, entender as limitações e revisar mudanças com segurança.
 
-A importação de snapshots TSV agora é limitada a 1 MB em bytes UTF-8 e rejeita linhas em branco dentro do arquivo. O encerramento normal com uma quebra de linha permanece válido. Assim, registros adulterados ou excessivamente grandes não passam silenciosamente pela restauração do histórico de manutenção.
+A importação e a exportação de snapshots TSV usam o mesmo limite de 1.000.000 de bytes em UTF-8, incluindo as quebras de linha. Se o histórico não couber, a exportação informa o erro sem truncar registros. A importação também rejeita linhas em branco dentro do arquivo. O encerramento normal com uma quebra de linha permanece válido. Assim, registros adulterados ou excessivamente grandes não passam silenciosamente pela restauração do histórico de manutenção.
 
 ## Código e roteiro de estudo
 

@@ -130,6 +130,24 @@ fun main() {
             fails { BikeCare.fromTsv(large) }
             check(BikeCare.fromTsv(BikeCare.toTsv(sample())).id == "mtb-29")
         },
+        "TSV export accepts exactly one million UTF-8 bytes and rejects one more" to {
+            val initial = BikeCare.addComponent(BikeCare.create("x", "Bike", 0), "Corrente", 100)
+            val note = "á".repeat(199)
+            val entry = ServiceEntry("2026-11-08", "Corrente", 0, note)
+            val headerBytes = BikeCare.toTsv(initial).toByteArray(Charsets.UTF_8).size
+            val rowBytes = "SERVICE\t2026-11-08\tCorrente\t0\t$note\n".toByteArray(Charsets.UTF_8).size
+            val lastPrefixBytes = "SERVICE\t2026-11-08\tCorrente\t0\t\n".length
+            val fullRows = (1_000_000 - headerBytes - lastPrefixBytes) / rowBytes
+            val tailBytes = 1_000_000 - headerBytes - fullRows * rowBytes - lastPrefixBytes
+            val tail = "á".repeat(tailBytes / 2) + "a".repeat(tailBytes % 2)
+            val exact = initial.copy(services = List(fullRows) { entry } + entry.copy(note = tail))
+            val tsv = BikeCare.toTsv(exact)
+            assertEquals(1_000_000, tsv.toByteArray(Charsets.UTF_8).size)
+            assertEquals(exact, BikeCare.fromTsv(tsv))
+            val tooLarge = exact.copy(services = exact.services.dropLast(1) + entry.copy(note = tail + "a"))
+            fails { BikeCare.toTsv(tooLarge) }
+            fails { BikeCare.fromTsv(tsv.dropLast(1) + "a\n") }
+        },
         "TSV rejects blank rows hidden between records" to {
             val good = BikeCare.toTsv(sample())
             val corrupt = good.replace("BIKE\t", "\nBIKE\t")
