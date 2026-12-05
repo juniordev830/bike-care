@@ -67,6 +67,11 @@ Consulte o [guia de validação e manutenção](docs/GUIA_DE_VALIDACAO.md) para 
 
 A importação e a exportação de snapshots TSV usam o mesmo limite de 1.000.000 de bytes em UTF-8, incluindo as quebras de linha. Se o histórico não couber, a exportação informa o erro sem truncar registros. A importação também rejeita linhas em branco dentro do arquivo. O encerramento normal com uma quebra de linha permanece válido. Assim, registros adulterados ou excessivamente grandes não passam silenciosamente pela restauração do histórico de manutenção.
 
+Após registrar o primeiro pedal, o odômetro de um snapshot precisa coincidir
+com o do último pedal. A importação e a exportação rejeitam divergências em
+vez de ajustar quilômetros. Um snapshot sem pedais preserva o odômetro inicial.
+Veja a [regra de continuidade](docs/SPEC-CONSISTENCIA-SNAPSHOT.md).
+
 ## Código e roteiro de estudo
 
 Como você calcula a quilometragem desde a instalação de um componente quando existem pedais antes dessa data? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.

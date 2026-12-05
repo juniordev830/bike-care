@@ -191,8 +191,16 @@ object BikeCare {
     }
 
     /** Versioned TSV: tabs, newlines and control characters are rejected in user fields. */
-    fun toTsv(state: BikeState): String {
+    private fun validateSnapshot(state: BikeState): BikeState {
         validate(state)
+        require(state.rides.lastOrNull()?.odometerKm?.let { it == state.odometerKm } ?: true) {
+            "Odômetro do snapshot difere do odômetro do último pedal"
+        }
+        return state
+    }
+
+    fun toTsv(state: BikeState): String {
+        validateSnapshot(state)
         val result = StringBuilder()
         var bytes = 0
         fun appendRow(row: String) {
@@ -252,7 +260,7 @@ object BikeCare {
             }
         }
         state = state.copy(components = components, rides = rides, services = services)
-        return validate(state)
+        return validateSnapshot(state)
     }
 
     fun summary(state: BikeState): String {
