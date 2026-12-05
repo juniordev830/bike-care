@@ -182,6 +182,25 @@ fun main() {
                 "RIDE\t2026-11-08\t50\t20\n"
             fails { BikeCare.fromTsv(corrupted) }
         },
+        "reject snapshot with an unexplained gap after the last ride" to {
+            val input = "BIKECARE\t1\nBIKE\tx\tBike\t150\n" +
+                "RIDE\t2026-11-08\t10\t110\n"
+            val error = runCatching { BikeCare.fromTsv(input) }.exceptionOrNull()
+            check(error is IllegalArgumentException && error.message!!.contains("último pedal"))
+            val consistent = BikeCare.recordRide(
+                BikeCare.create("x", "Bike", 100), "2026-11-08", 10
+            )
+            fails { BikeCare.toTsv(consistent.copy(odometerKm = 150)) }
+            assertEquals(120L, BikeCare.previewRide(consistent, 10).projectedKm)
+            val loaded = BikeCare.fromTsv(BikeCare.toTsv(consistent))
+            assertEquals(120L, BikeCare.recordRide(loaded, "2026-11-09", 10).odometerKm)
+        },
+        "allow positive initial odometer in a snapshot without rides" to {
+            val initial = BikeCare.create("x", "Bike", 150)
+            val loaded = BikeCare.fromTsv(BikeCare.toTsv(initial))
+            assertEquals(initial, loaded)
+            assertEquals(160L, BikeCare.recordRide(loaded, "2026-11-08", 10).odometerKm)
+        },
         "accept first ride with previously accumulated mileage" to {
             val bike = BikeCare.recordRide(
                 BikeCare.create("x", "Bike", 1200), "2026-11-08", 80
