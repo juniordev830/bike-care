@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+jar=${1:-app.jar}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+fixture=$tmp/componentes.tsv
+printf 'componente\tultima_km\tintervalo_km\nFreio\t1000\t250\nCorrente\t0\t1000\nPneu\t1100\t500\nCabo\t1000\t200\n' > "$fixture"
+
+printf 'Corrente\tprevisto=1000 km\tsaldo=-200 km\nCabo\tprevisto=1200 km\tsaldo=0 km\nFreio\tprevisto=1250 km\tsaldo=50 km\nPneu\tprevisto=1600 km\tsaldo=400 km\n' > "$tmp/todos"
+head -n 3 "$tmp/todos" > "$tmp/ate50"
+head -n 2 "$tmp/todos" > "$tmp/ate0"
+
+java -jar "$jar" 1200 "$fixture" > "$tmp/saida"
+diff -u "$tmp/todos" "$tmp/saida"
+java -jar "$jar" 1200 "$fixture" --ate-km 50 > "$tmp/saida"
+diff -u "$tmp/ate50" "$tmp/saida"
+java -jar "$jar" 1200 "$fixture" --ate-km 0 > "$tmp/saida"
+diff -u "$tmp/ate0" "$tmp/saida"
+java -jar "$jar" 1100 "$fixture" --ate-km 0 > "$tmp/saida"
+head -n 1 "$tmp/saida" | grep -Fx $'Corrente\tprevisto=1000 km\tsaldo=-100 km' >/dev/null
+[[ $(wc -l < "$tmp/saida") == 1 ]]
+printf 'componente\tultima_km\tintervalo_km\nPneu\t0\t100\n' > "$tmp/sem-pendencias.tsv"
+java -jar "$jar" 0 "$tmp/sem-pendencias.tsv" --ate-km 0 > "$tmp/saida"
+[[ ! -s "$tmp/saida" ]]
+
+expect_error() {
+    local expected=$1 status=0
+    shift
+    java -jar "$jar" "$@" > "$tmp/saida" 2> "$tmp/erro" || status=$?
+    [[ $status == 2 && ! -s "$tmp/saida" ]]
+    grep -F "$expected" "$tmp/erro" >/dev/null
+}
+
+expect_error 'Limite em km inválido' 1200 "$fixture" --ate-km -1
+expect_error 'Limite em km inválido' 1200 "$fixture" --ate-km 9223372036854775808
+expect_error 'Limite em km inválido' 1200 "$fixture" --ate-km abc
+expect_error 'Uso:' 1200 "$fixture" --ate-km
+expect_error 'Uso:' 1200 "$fixture" --outra-opcao 50
+printf 'Linha inválida\n' >> "$fixture"
+expect_error 'Esperadas 3 colunas' 1200 "$fixture" --ate-km 0
+
+echo '11 cenários CLI OK'

@@ -20,4 +20,5 @@ jobs:
       - name: Testar regras de domínio
         run: |
           java -jar app.jar --self-test
+          bash tests/cli.sh app.jar
           java -jar bike-tests.jar
