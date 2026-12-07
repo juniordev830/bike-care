@@ -17,6 +17,16 @@ java -jar app.jar --self-test
 ```
 
 A função `forecast(current, components)` continua funcionando sem alterações.
+Use `--ate-km N` para listar somente os componentes cujo saldo de manutenção é
+menor ou igual a `N`, incluindo os já vencidos. O limite é um inteiro não negativo.
+
+```sh
+java -jar app.jar 1200 examples/componentes.tsv --ate-km 50
+```
+
+`--ate-km 0` mostra apenas os componentes vencidos ou com revisão prevista para o
+odômetro atual. Se nenhum componente corresponder, a saída fica vazia. O arquivo
+de entrada continua sendo validado por inteiro e não sofre alterações.
 
 ## Nova biblioteca de domínio
 
@@ -47,6 +57,7 @@ Os status de previsão são `OVERDUE` (vencido), `DUE_SOON` (próximo) e `OK`. A
 ```sh
 kotlinc Main.kt -include-runtime -d app.jar
 java -jar app.jar --self-test
+bash tests/cli.sh app.jar
 kotlinc BikeCare.kt BikeCareTests.kt -include-runtime -d bike-tests.jar
 java -jar bike-tests.jar
 ```

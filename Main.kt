@@ -20,7 +20,13 @@ fun main(args: Array<String>) {
             check(runCatching { forecast(Long.MAX_VALUE, listOf(Component("x", Long.MAX_VALUE, 1))) }.isFailure)
             println("3 cenários OK"); return
         }
-        require(args.size == 2) { "Uso: java -jar app.jar KM_ATUAL componentes.tsv" }
+        require(args.size == 2 || (args.size == 4 && args[2] == "--ate-km")) {
+            "Uso: java -jar app.jar KM_ATUAL componentes.tsv [--ate-km N]"
+        }
+        val limitKm = if (args.size == 4) {
+            args[3].toLongOrNull()?.takeIf { it >= 0 }
+                ?: throw IllegalArgumentException("Limite em km inválido: informe um inteiro não negativo")
+        } else null
         val lines = File(args[1]).bufferedReader().use { reader ->
             reader.lineSequence().mapIndexed { index, line ->
                 if (index == 0) line.removePrefix("\uFEFF") else line
@@ -32,7 +38,9 @@ fun main(args: Array<String>) {
             Component(cells[0], cells[1].toLong(), cells[2].toLong())
         }
         for (service in forecast(args[0].toLong(), components)) {
-            println("${service.name}\tprevisto=${service.dueKm} km\tsaldo=${service.remainingKm} km")
+            if (limitKm == null || service.remainingKm <= limitKm) {
+                println("${service.name}\tprevisto=${service.dueKm} km\tsaldo=${service.remainingKm} km")
+            }
         }
     } catch (e: Exception) { System.err.println("Erro: ${e.message}"); kotlin.system.exitProcess(2) }
 }
