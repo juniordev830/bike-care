@@ -40,4 +40,15 @@ expect_error 'Uso:' 1200 "$fixture" --outra-opcao 50
 printf 'Linha inválida\n' >> "$fixture"
 expect_error 'Esperadas 3 colunas' 1200 "$fixture" --ate-km 0
 
-echo '11 cenários CLI OK'
+printf '\xEF\xBB\xBFcomponente\tultima_km\tintervalo_km\nItem A\t0\t100\n\nItem B\t20\n' > "$tmp/coluna-ausente.tsv"
+expect_error 'Linha 4: Esperadas 3 colunas' 1200 "$tmp/coluna-ausente.tsv" --ate-km 0
+printf 'componente\tultima_km\tintervalo_km\n\nItem A\ttexto\t100\n' > "$tmp/numero-invalido.tsv"
+expect_error 'Linha 3: ultima_km deve ser um inteiro' 1200 "$tmp/numero-invalido.tsv"
+printf 'componente\tultima_km\tintervalo_km\nItem A\t20\t9223372036854775808\n' > "$tmp/numero-grande.tsv"
+expect_error 'Linha 2: intervalo_km deve ser um inteiro' 1200 "$tmp/numero-grande.tsv"
+
+printf '\xEF\xBB\xBFcomponente\tultima_km\tintervalo_km\n\nItem A\t0\t100\n' > "$tmp/bom-valido.tsv"
+java -jar "$jar" 0 "$tmp/bom-valido.tsv" > "$tmp/saida"
+grep -Fx $'Item A\tprevisto=100 km\tsaldo=100 km' "$tmp/saida" >/dev/null
+
+echo '15 cenários CLI OK'

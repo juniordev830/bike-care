@@ -11,6 +11,25 @@ fun forecast(current: Long, components: List<Component>): List<Service> {
         Service(it.name, due, due - current)
     }.sortedWith(compareBy<Service> { it.remainingKm }.thenBy { it.name })
 }
+
+private fun readComponents(file: File): List<Component> = file.bufferedReader().use { reader ->
+    val rows = reader.lineSequence().mapIndexed { index, line ->
+        IndexedValue(index + 1, if (index == 0) line.removePrefix("\uFEFF") else line)
+    }.filter { it.value.isNotBlank() }.iterator()
+    require(rows.hasNext() && rows.next().value == "componente\tultima_km\tintervalo_km") {
+        "Cabeçalho TSV inválido"
+    }
+    rows.asSequence().map { (line, row) ->
+        val cells = row.split('\t')
+        require(cells.size == 3) { "Linha $line: Esperadas 3 colunas" }
+        val lastKm = cells[1].toLongOrNull()
+            ?: throw IllegalArgumentException("Linha $line: ultima_km deve ser um inteiro de 64 bits")
+        val intervalKm = cells[2].toLongOrNull()
+            ?: throw IllegalArgumentException("Linha $line: intervalo_km deve ser um inteiro de 64 bits")
+        Component(cells[0], lastKm, intervalKm)
+    }.toList()
+}
+
 fun main(args: Array<String>) {
     try {
         if (args.contentEquals(arrayOf("--self-test"))) {
@@ -27,16 +46,7 @@ fun main(args: Array<String>) {
             args[3].toLongOrNull()?.takeIf { it >= 0 }
                 ?: throw IllegalArgumentException("Limite em km inválido: informe um inteiro não negativo")
         } else null
-        val lines = File(args[1]).bufferedReader().use { reader ->
-            reader.lineSequence().mapIndexed { index, line ->
-                if (index == 0) line.removePrefix("\uFEFF") else line
-            }.filter { it.isNotBlank() }.toList()
-        }
-        require(lines.firstOrNull() == "componente\tultima_km\tintervalo_km") { "Cabeçalho TSV inválido" }
-        val components = lines.drop(1).map { row ->
-            val cells = row.split('\t'); require(cells.size == 3) { "Esperadas 3 colunas" }
-            Component(cells[0], cells[1].toLong(), cells[2].toLong())
-        }
+        val components = readComponents(File(args[1]))
         for (service in forecast(args[0].toLong(), components)) {
             if (limitKm == null || service.remainingKm <= limitKm) {
                 println("${service.name}\tprevisto=${service.dueKm} km\tsaldo=${service.remainingKm} km")
