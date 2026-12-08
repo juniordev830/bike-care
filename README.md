@@ -28,6 +28,9 @@ java -jar app.jar 1200 examples/componentes.tsv --ate-km 50
 odômetro atual. Se nenhum componente corresponder, a saída fica vazia. O arquivo
 de entrada continua sendo validado por inteiro e não sofre alterações.
 
+Salve o TSV em UTF-8 (com ou sem BOM). A CLI rejeita codificação inválida
+sem alterar o arquivo nem mostrar um relatório parcial.
+
 Se o TSV tiver colunas ausentes ou números inválidos, o erro indica a linha
 física do arquivo, contando as linhas em branco. Para números, também indica
 a coluna. Veja a [especificação](docs/SPEC-DIAGNOSTICO-TSV-COMPONENTES.md).

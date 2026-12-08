@@ -51,4 +51,13 @@ printf '\xEF\xBB\xBFcomponente\tultima_km\tintervalo_km\n\nItem A\t0\t100\n' > "
 java -jar "$jar" 0 "$tmp/bom-valido.tsv" > "$tmp/saida"
 grep -Fx $'Item A\tprevisto=100 km\tsaldo=100 km' "$tmp/saida" >/dev/null
 
-echo '15 cenários CLI OK'
+printf '\xEF\xBB\xBFcomponente\tultima_km\tintervalo_km\nPeça fictícia\t0\t100\n' > "$tmp/utf8-valido.tsv"
+java -jar "$jar" 0 "$tmp/utf8-valido.tsv" > "$tmp/saida"
+grep -Fx $'Peça fictícia\tprevisto=100 km\tsaldo=100 km' "$tmp/saida" >/dev/null
+
+printf 'componente\tultima_km\tintervalo_km\nPeça A\t0\t100\nPeça \xC3\t0\t100\n' > "$tmp/utf8-invalido.tsv"
+cp "$tmp/utf8-invalido.tsv" "$tmp/utf8-copia.tsv"
+expect_error 'O TSV deve estar codificado em UTF-8 válido' 0 "$tmp/utf8-invalido.tsv"
+cmp "$tmp/utf8-invalido.tsv" "$tmp/utf8-copia.tsv"
+
+echo '17 cenários CLI OK'
