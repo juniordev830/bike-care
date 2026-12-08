@@ -60,4 +60,21 @@ cp "$tmp/utf8-invalido.tsv" "$tmp/utf8-copia.tsv"
 expect_error 'O TSV deve estar codificado em UTF-8 válido' 0 "$tmp/utf8-invalido.tsv"
 cmp "$tmp/utf8-invalido.tsv" "$tmp/utf8-copia.tsv"
 
-echo '17 cenários CLI OK'
+printf 'componente\tultima_km\tintervalo_km\nPeça A\t0\t100\n\nPEÇA A\t0\t200\n' > "$tmp/duplicado.tsv"
+cp "$tmp/duplicado.tsv" "$tmp/duplicado-original.tsv"
+expect_error 'Linha 4: Componente repetido (primeira ocorrência na linha 2)' 0 "$tmp/duplicado.tsv"
+cmp "$tmp/duplicado.tsv" "$tmp/duplicado-original.tsv"
+
+printf 'componente\tultima_km\tintervalo_km\nPeça A\t0\t100\n\nPeça B\t0\t200\n' > "$tmp/duplicado.tsv"
+java -jar "$jar" 0 "$tmp/duplicado.tsv" > "$tmp/saida"
+printf 'Peça A\tprevisto=100 km\tsaldo=100 km\nPeça B\tprevisto=200 km\tsaldo=200 km\n' > "$tmp/esperado"
+diff -u "$tmp/esperado" "$tmp/saida"
+
+# Rules must not change with the JVM locale (Turkish I/i is a useful boundary).
+printf 'componente\tultima_km\tintervalo_km\nItem A\t0\t100\nitem a\t0\t200\n' > "$tmp/locale.tsv"
+status=0
+java -Duser.language=tr -Duser.country=TR -jar "$jar" 0 "$tmp/locale.tsv" > "$tmp/saida" 2> "$tmp/erro" || status=$?
+[[ $status == 2 && ! -s "$tmp/saida" ]]
+grep -F 'Linha 3: Componente repetido (primeira ocorrência na linha 2)' "$tmp/erro" >/dev/null
+
+echo '20 cenários CLI OK'
