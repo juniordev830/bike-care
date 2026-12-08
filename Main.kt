@@ -6,7 +6,7 @@ data class Component(val name: String, val lastKm: Long, val intervalKm: Long)
 data class Service(val name: String, val dueKm: Long, val remainingKm: Long)
 fun forecast(current: Long, components: List<Component>): List<Service> {
     require(current >= 0) { "Quilometragem negativa" }
-    require(components.map { it.name }.distinct().size == components.size) { "Componente repetido" }
+    require(components.map { it.name.lowercase() }.distinct().size == components.size) { "Componente repetido" }
     return components.map {
         require(it.name.isNotBlank() && it.lastKm in 0..current && it.intervalKm > 0) { "Componente ou intervalo inválido" }
         val due = Math.addExact(it.lastKm, it.intervalKm)
@@ -22,6 +22,7 @@ private fun readComponents(file: File): List<Component> =
         require(rows.hasNext() && rows.next().value == "componente\tultima_km\tintervalo_km") {
             "Cabeçalho TSV inválido"
         }
+        val firstLineByName = mutableMapOf<String, Int>()
         rows.asSequence().map { (line, row) ->
             val cells = row.split('\t')
             require(cells.size == 3) { "Linha $line: Esperadas 3 colunas" }
@@ -29,6 +30,11 @@ private fun readComponents(file: File): List<Component> =
                 ?: throw IllegalArgumentException("Linha $line: ultima_km deve ser um inteiro de 64 bits")
             val intervalKm = cells[2].toLongOrNull()
                 ?: throw IllegalArgumentException("Linha $line: intervalo_km deve ser um inteiro de 64 bits")
+            // Kotlin lowercase() uses invariant case rules, as in BikeCare.validate.
+            val firstLine = firstLineByName.putIfAbsent(cells[0].lowercase(), line)
+            require(firstLine == null) {
+                "Linha $line: Componente repetido (primeira ocorrência na linha $firstLine)"
+            }
             Component(cells[0], lastKm, intervalKm)
         }.toList()
     }
