@@ -1,4 +1,6 @@
 import java.io.File
+import java.io.InputStreamReader
+import java.nio.charset.CharacterCodingException
 
 data class Component(val name: String, val lastKm: Long, val intervalKm: Long)
 data class Service(val name: String, val dueKm: Long, val remainingKm: Long)
@@ -12,23 +14,24 @@ fun forecast(current: Long, components: List<Component>): List<Service> {
     }.sortedWith(compareBy<Service> { it.remainingKm }.thenBy { it.name })
 }
 
-private fun readComponents(file: File): List<Component> = file.bufferedReader().use { reader ->
-    val rows = reader.lineSequence().mapIndexed { index, line ->
-        IndexedValue(index + 1, if (index == 0) line.removePrefix("\uFEFF") else line)
-    }.filter { it.value.isNotBlank() }.iterator()
-    require(rows.hasNext() && rows.next().value == "componente\tultima_km\tintervalo_km") {
-        "Cabeçalho TSV inválido"
+private fun readComponents(file: File): List<Component> =
+    InputStreamReader(file.inputStream(), Charsets.UTF_8.newDecoder()).buffered().use { reader ->
+        val rows = reader.lineSequence().mapIndexed { index, line ->
+            IndexedValue(index + 1, if (index == 0) line.removePrefix("\uFEFF") else line)
+        }.filter { it.value.isNotBlank() }.iterator()
+        require(rows.hasNext() && rows.next().value == "componente\tultima_km\tintervalo_km") {
+            "Cabeçalho TSV inválido"
+        }
+        rows.asSequence().map { (line, row) ->
+            val cells = row.split('\t')
+            require(cells.size == 3) { "Linha $line: Esperadas 3 colunas" }
+            val lastKm = cells[1].toLongOrNull()
+                ?: throw IllegalArgumentException("Linha $line: ultima_km deve ser um inteiro de 64 bits")
+            val intervalKm = cells[2].toLongOrNull()
+                ?: throw IllegalArgumentException("Linha $line: intervalo_km deve ser um inteiro de 64 bits")
+            Component(cells[0], lastKm, intervalKm)
+        }.toList()
     }
-    rows.asSequence().map { (line, row) ->
-        val cells = row.split('\t')
-        require(cells.size == 3) { "Linha $line: Esperadas 3 colunas" }
-        val lastKm = cells[1].toLongOrNull()
-            ?: throw IllegalArgumentException("Linha $line: ultima_km deve ser um inteiro de 64 bits")
-        val intervalKm = cells[2].toLongOrNull()
-            ?: throw IllegalArgumentException("Linha $line: intervalo_km deve ser um inteiro de 64 bits")
-        Component(cells[0], lastKm, intervalKm)
-    }.toList()
-}
 
 fun main(args: Array<String>) {
     try {
@@ -52,5 +55,8 @@ fun main(args: Array<String>) {
                 println("${service.name}\tprevisto=${service.dueKm} km\tsaldo=${service.remainingKm} km")
             }
         }
+    } catch (_: CharacterCodingException) {
+        System.err.println("Erro: O TSV deve estar codificado em UTF-8 válido")
+        kotlin.system.exitProcess(2)
     } catch (e: Exception) { System.err.println("Erro: ${e.message}"); kotlin.system.exitProcess(2) }
 }
