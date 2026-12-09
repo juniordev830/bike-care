@@ -57,7 +57,7 @@ check(recuperado == bike)
 
 As operações retornam um novo `BikeState`, sem modificar o estado anterior. `recordService` atualiza a quilometragem da última manutenção e registra a ocorrência. `removeComponent` impede excluir componentes com histórico de manutenção. `stats` apresenta distância registrada, média por pedal, maior pedal e quantidade de serviços.
 
-Os status de previsão são `OVERDUE` (vencido), `DUE_SOON` (próximo) e `OK`. A simulação de um pedal não modifica o odômetro. Os snapshots TSV são versionados e validados na importação.
+Os status de previsão são `OVERDUE` (vencido), `DUE_SOON` (próximo) e `OK`. A simulação de um pedal não modifica o odômetro. Os snapshots TSV são versionados e validados na importação. A biblioteca recusa caracteres Unicode incompletos para evitar substituição silenciosa ao gravar em UTF-8.
 
 ## Testes
 

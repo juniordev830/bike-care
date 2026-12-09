@@ -303,6 +303,21 @@ object BikeCare {
     private fun checkText(value: String, label: String, max: Int) {
         require(value.isNotBlank() && value.trim().length <= max) { "$label inválido" }
         require(value.none { it.code < 32 }) { "$label contém caracteres de controle" }
+        // UTF-8 encoding would silently replace an isolated surrogate.
+        var index = 0
+        while (index < value.length) {
+            val codeUnit = value[index++]
+            if (codeUnit.isHighSurrogate()) {
+                require(index < value.length && value[index].isLowSurrogate()) {
+                    "$label contém caractere Unicode incompleto"
+                }
+                index++
+            } else {
+                require(!codeUnit.isLowSurrogate()) {
+                    "$label contém caractere Unicode incompleto"
+                }
+            }
+        }
     }
 
     private fun checkOptionalText(value: String, label: String, max: Int) {

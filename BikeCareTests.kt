@@ -29,6 +29,23 @@ fun main() {
             fails { BikeCare.create("a\tb", "Bicicleta", 0) }
             fails { BikeCare.create("a", "Bici\nquebrada", 0) }
         },
+        "snapshot rejects text with unpaired UTF-16 surrogates" to {
+            val bike = sample()
+            for (invalid in listOf("Bike \uD83D", "\uDC00 componente", "\uD83D- nota")) {
+                fails { BikeCare.create("b", invalid, 0) }
+                fails { BikeCare.addComponent(bike, invalid, 80) }
+                fails { BikeCare.recordService(bike, "2026-11-08", "Corrente", invalid) }
+                fails { BikeCare.toTsv(bike.copy(name = invalid)) }
+                fails { BikeCare.fromTsv("BIKECARE\t1\nBIKE\tb\t$invalid\t0\n") }
+            }
+        },
+        "valid non-BMP text survives bytes and snapshot import" to {
+            var bike = BikeCare.create("fictícia", "Bicicleta 🚲", 0)
+            bike = BikeCare.addComponent(bike, "Peça 🔧", 500)
+            bike = BikeCare.recordService(bike, "2026-11-08", "Peça 🔧", "Revisão ✅")
+            val bytes = BikeCare.toTsv(bike).toByteArray(Charsets.UTF_8)
+            assertEquals(bike, BikeCare.fromTsv(bytes.toString(Charsets.UTF_8)))
+        },
         "add components" to {
             assertEquals(2, sample().components.size)
             assertEquals("Corrente", sample().components[0].name)
