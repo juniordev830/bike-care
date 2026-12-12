@@ -39,6 +39,12 @@ private fun readComponents(file: File): List<Component> =
         }.toList()
     }
 
+// Mark formula-like names as text without changing the numerical columns.
+private fun spreadsheetName(name: String): String {
+    val first = name.trimStart { it.isWhitespace() || it.isISOControl() || it == '\uFEFF' }.firstOrNull()
+    return if (first != null && first in "=+-@＝＋－＠\"") "'$name" else name
+}
+
 fun main(args: Array<String>) {
     try {
         if (args.contentEquals(arrayOf("--self-test"))) {
@@ -48,16 +54,33 @@ fun main(args: Array<String>) {
             check(runCatching { forecast(Long.MAX_VALUE, listOf(Component("x", Long.MAX_VALUE, 1))) }.isFailure)
             println("3 cenários OK"); return
         }
-        require(args.size == 2 || (args.size == 4 && args[2] == "--ate-km")) {
-            "Uso: java -jar app.jar KM_ATUAL componentes.tsv [--ate-km N]"
+        val usage = "Uso: java -jar app.jar KM_ATUAL componentes.tsv [--ate-km N] [--tsv]"
+        require(args.size >= 2) { usage }
+        var limitKm: Long? = null
+        var tsv = false
+        var index = 2
+        while (index < args.size) {
+            when (args[index++]) {
+                "--ate-km" -> {
+                    require(limitKm == null && index < args.size && !args[index].startsWith("--")) { usage }
+                    limitKm = args[index++].toLongOrNull()?.takeIf { it >= 0 }
+                        ?: throw IllegalArgumentException("Limite em km inválido: informe um inteiro não negativo")
+                }
+                "--tsv" -> {
+                    require(!tsv) { usage }
+                    tsv = true
+                }
+                else -> throw IllegalArgumentException(usage)
+            }
         }
-        val limitKm = if (args.size == 4) {
-            args[3].toLongOrNull()?.takeIf { it >= 0 }
-                ?: throw IllegalArgumentException("Limite em km inválido: informe um inteiro não negativo")
-        } else null
         val components = readComponents(File(args[1]))
-        for (service in forecast(args[0].toLong(), components)) {
-            if (limitKm == null || service.remainingKm <= limitKm) {
+        val services = forecast(args[0].toLong(), components)
+        if (tsv) println("componente\tprevisto_km\tsaldo_km")
+        for (service in services) {
+            if (limitKm != null && service.remainingKm > limitKm) continue
+            if (tsv) {
+                println("${spreadsheetName(service.name)}\t${service.dueKm}\t${service.remainingKm}")
+            } else {
                 println("${service.name}\tprevisto=${service.dueKm} km\tsaldo=${service.remainingKm} km")
             }
         }
