@@ -37,8 +37,35 @@ expect_error 'Limite em km inválido' 1200 "$fixture" --ate-km 92233720368547758
 expect_error 'Limite em km inválido' 1200 "$fixture" --ate-km abc
 expect_error 'Uso:' 1200 "$fixture" --ate-km
 expect_error 'Uso:' 1200 "$fixture" --outra-opcao 50
+# Structured export keeps integer columns, sorting, and the selected filter.
+printf 'componente\tprevisto_km\tsaldo_km\nCorrente\t1000\t-200\nCabo\t1200\t0\nFreio\t1250\t50\nPneu\t1600\t400\n' > "$tmp/relatorio.tsv"
+java -jar "$jar" 1200 "$fixture" --tsv > "$tmp/saida"
+diff -u "$tmp/relatorio.tsv" "$tmp/saida"
+head -n 3 "$tmp/relatorio.tsv" > "$tmp/filtrado.tsv"
+for ordem in antes depois; do
+    if [[ $ordem == antes ]]; then
+        java -jar "$jar" 1200 "$fixture" --tsv --ate-km 0 > "$tmp/saida"
+    else
+        java -jar "$jar" 1200 "$fixture" --ate-km 0 --tsv > "$tmp/saida"
+    fi
+    diff -u "$tmp/filtrado.tsv" "$tmp/saida"
+done
+java -jar "$jar" 0 "$tmp/sem-pendencias.tsv" --tsv --ate-km 0 > "$tmp/saida"
+head -n 1 "$tmp/relatorio.tsv" > "$tmp/cabecalho.tsv"
+diff -u "$tmp/cabecalho.tsv" "$tmp/saida"
+# Literal component names must not become formulas when imported.
+printf 'componente\tultima_km\tintervalo_km\n=nome\t0\t20\n  +nome\t0\t10\n' > "$tmp/literal.tsv"
+java -jar "$jar" 0 "$tmp/literal.tsv" --tsv > "$tmp/saida"
+printf "componente\tprevisto_km\tsaldo_km\n'  +nome\t10\t10\n'=nome\t20\t20\n" > "$tmp/literal-esperado.tsv"
+diff -u "$tmp/literal-esperado.tsv" "$tmp/saida"
+
+expect_error 'Uso:' 1200 "$fixture" --tsv --tsv
+expect_error 'Uso:' 1200 "$fixture" --ate-km 0 --ate-km 50
+expect_error 'Uso:' 1200 "$fixture" --tsv --ate-km
+
 printf 'Linha inválida\n' >> "$fixture"
 expect_error 'Esperadas 3 colunas' 1200 "$fixture" --ate-km 0
+expect_error 'Esperadas 3 colunas' 1200 "$fixture" --tsv
 
 printf '\xEF\xBB\xBFcomponente\tultima_km\tintervalo_km\nItem A\t0\t100\n\nItem B\t20\n' > "$tmp/coluna-ausente.tsv"
 expect_error 'Linha 4: Esperadas 3 colunas' 1200 "$tmp/coluna-ausente.tsv" --ate-km 0
@@ -77,4 +104,4 @@ java -Duser.language=tr -Duser.country=TR -jar "$jar" 0 "$tmp/locale.tsv" > "$tm
 [[ $status == 2 && ! -s "$tmp/saida" ]]
 grep -F 'Linha 3: Componente repetido (primeira ocorrência na linha 2)' "$tmp/erro" >/dev/null
 
-echo '20 cenários CLI OK'
+echo '29 cenários CLI OK'

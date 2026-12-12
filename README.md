@@ -28,6 +28,19 @@ java -jar app.jar 1200 examples/componentes.tsv --ate-km 50
 odômetro atual. Se nenhum componente corresponder, a saída fica vazia. O arquivo
 de entrada continua sendo validado por inteiro e não sofre alterações.
 
+Use `--tsv` para exportar a previsão para uma planilha. O relatório contém o
+cabeçalho `componente`, `previsto_km`, `saldo_km` e valores de quilometragem
+inteiros, sem unidades. Combine com `--ate-km` para exportar apenas as revisões
+selecionadas; se não houver correspondências, sai apenas o cabeçalho.
+
+```sh
+java -jar app.jar 1200 examples/componentes.tsv --ate-km 50 --tsv > previsao.tsv
+```
+
+O relatório prefixa um apóstrofo em nomes que podem ser interpretados como
+fórmulas ou como campos entre aspas. A saída sem `--tsv` mantém o nome original.
+Ao importar dados de terceiros, selecione o tipo texto na coluna `componente`.
+
 Salve o TSV em UTF-8 (com ou sem BOM). A CLI rejeita codificação inválida
 sem alterar o arquivo nem mostrar um relatório parcial.
 
