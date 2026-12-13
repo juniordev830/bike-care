@@ -6,6 +6,13 @@ private fun fails(block: () -> Unit) {
     check(runCatching(block).isFailure) { "Expected failure" }
 }
 
+private fun <T> assertListCannotBeCleared(items: List<T>) {
+    check(items.isNotEmpty())
+    val before = items.toList()
+    fails { (items as MutableList<T>).clear() }
+    assertEquals(before, items)
+}
+
 private fun sample(): BikeState =
     BikeCare.addComponent(
         BikeCare.addComponent(
@@ -141,6 +148,45 @@ fun main() {
             var bike = BikeCare.recordRide(sample(), "2026-11-08", 40)
             bike = BikeCare.recordService(bike, "2026-11-08", "Corrente")
             assertEquals(bike, BikeCare.fromTsv(BikeCare.toTsv(bike)))
+        },
+        "library operations protect their returned histories" to {
+            val initial = sample()
+            val ridden = BikeCare.recordRide(initial, "2026-11-08", 40)
+            val serviced = BikeCare.recordService(ridden, "2026-11-08", "Corrente")
+            val reduced = BikeCare.removeComponent(serviced, "Freios")
+            assertListCannotBeCleared(initial.components)
+            assertListCannotBeCleared(ridden.rides)
+            assertListCannotBeCleared(serviced.components)
+            assertListCannotBeCleared(serviced.services)
+            assertListCannotBeCleared(reduced.components)
+            assertEquals(2, serviced.components.size)
+        },
+        "commands detach histories supplied by the caller" to {
+            val components = sample().components.toMutableList()
+            val rides = mutableListOf(RideEntry("2026-11-08", 40, 1240))
+            val services = mutableListOf(ServiceEntry("2026-11-08", "Corrente", 1200, "Revisada"))
+            val supplied = sample().copy(
+                odometerKm = 1240, components = components, rides = rides, services = services
+            )
+            val updated = BikeCare.recordRide(supplied, "2026-11-09", 20)
+            val snapshot = BikeCare.toTsv(updated)
+            components.clear()
+            rides.clear()
+            services.clear()
+            assertEquals(2, updated.components.size)
+            assertEquals(2, updated.rides.size)
+            assertEquals(1, updated.services.size)
+            assertEquals(snapshot, BikeCare.toTsv(updated))
+        },
+        "imported snapshot histories cannot be changed in place" to {
+            val ridden = BikeCare.recordRide(sample(), "2026-11-08", 40)
+            val serviced = BikeCare.recordService(ridden, "2026-11-08", "Corrente")
+            val snapshot = BikeCare.toTsv(serviced)
+            val restored = BikeCare.fromTsv(snapshot)
+            assertListCannotBeCleared(restored.components)
+            assertListCannotBeCleared(restored.rides)
+            assertListCannotBeCleared(restored.services)
+            assertEquals(snapshot, BikeCare.toTsv(restored))
         },
         "TSV rejects oversized maintenance snapshot" to {
             val large = "BIKECARE\\t1\\nBIKE\\tx\\tBike\\t0\\n" + " ".repeat(1_000_001)

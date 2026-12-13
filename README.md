@@ -69,7 +69,13 @@ val recuperado = BikeCare.fromTsv(snapshot)
 check(recuperado == bike)
 ```
 
-As operações retornam um novo `BikeState`, sem modificar o estado anterior. `recordService` atualiza a quilometragem da última manutenção e registra a ocorrência. `removeComponent` impede excluir componentes com histórico de manutenção. `stats` apresenta distância registrada, média por pedal, maior pedal e quantidade de serviços.
+As operações retornam um novo `BikeState`, sem modificar o estado anterior.
+As listas de componentes, pedais e serviços criadas ou importadas pela biblioteca
+não aceitam alterações diretas, inclusive em código Java. Operações que retornam
+um novo estado também separam as listas fornecidas pelo chamador. O construtor de
+`BikeState` e o método `copy`, quando usados diretamente, não fazem essa cópia.
+
+`recordService` atualiza a quilometragem da última manutenção e registra a ocorrência. `removeComponent` impede excluir componentes com histórico de manutenção. `stats` apresenta distância registrada, média por pedal, maior pedal e quantidade de serviços.
 
 Os status de previsão são `OVERDUE` (vencido), `DUE_SOON` (próximo) e `OK`. A simulação de um pedal não modifica o odômetro. Os snapshots TSV são versionados e validados na importação. A biblioteca recusa caracteres Unicode incompletos para evitar substituição silenciosa ao gravar em UTF-8.
 
