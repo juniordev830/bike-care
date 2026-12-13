@@ -45,8 +45,9 @@ Salve o TSV em UTF-8 (com ou sem BOM). A CLI rejeita codificação inválida
 sem alterar o arquivo nem mostrar um relatório parcial.
 
 Se o TSV tiver colunas ausentes ou números inválidos, o erro indica a linha
-física do arquivo, contando as linhas em branco. Para números, também indica
-a coluna. Veja a [especificação](docs/SPEC-DIAGNOSTICO-TSV-COMPONENTES.md).
+física do arquivo, contando as linhas em branco. Para números, também indica a
+coluna, inclusive quando a última revisão passa da quilometragem atual,
+quando o intervalo não é positivo ou quando a soma excede a faixa de 64 bits. Veja a [especificação](docs/SPEC-DIAGNOSTICO-TSV-COMPONENTES.md).
 
 ## Nova biblioteca de domínio
 

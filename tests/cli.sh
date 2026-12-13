@@ -104,4 +104,18 @@ java -Duser.language=tr -Duser.country=TR -jar "$jar" 0 "$tmp/locale.tsv" > "$tm
 [[ $status == 2 && ! -s "$tmp/saida" ]]
 grep -F 'Linha 3: Componente repetido (primeira ocorrência na linha 2)' "$tmp/erro" >/dev/null
 
-echo '29 cenários CLI OK'
+# Semantic errors in a later row must report its physical line and emit no partial TSV.
+for variant in futuro negativo intervalo overflow; do
+    case "$variant" in
+        futuro) km=1200; row=$'Peça B\t1201\t20'; message='ultima_km deve estar entre 0 e 1200' ;;
+        negativo) km=1200; row=$'Peça B\t-1\t20'; message='ultima_km deve estar entre 0 e 1200' ;;
+        intervalo) km=1200; row=$'Peça B\t100\t0'; message='intervalo_km deve ser maior que zero' ;;
+        overflow) km=9223372036854775807; row=$'Peça B\t9223372036854775807\t1'; message='intervalo_km excede a quilometragem máxima' ;;
+    esac
+    printf 'componente\tultima_km\tintervalo_km\nPeça A\t0\t100\n\n%s\n' "$row" > "$tmp/faixa.tsv"
+    cp "$tmp/faixa.tsv" "$tmp/faixa-original.tsv"
+    expect_error "Linha 4: $message" "$km" "$tmp/faixa.tsv" --ate-km 0 --tsv
+    cmp "$tmp/faixa.tsv" "$tmp/faixa-original.tsv"
+done
+
+echo '33 cenários CLI OK'
