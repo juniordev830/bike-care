@@ -28,6 +28,15 @@ java -jar app.jar 1200 examples/componentes.tsv --ate-km 50
 odômetro atual. Se nenhum componente corresponder, a saída fica vazia. O arquivo
 de entrada continua sendo validado por inteiro e não sofre alterações.
 
+Use `--somente-vencidos` para priorizar revisões atrasadas: só aparecem
+componentes com saldo negativo. Ao contrário de `--ate-km 0`, o filtro não
+inclui uma revisão prevista para a quilometragem atual. Pode ser combinado com
+`--ate-km` e `--tsv`; a validação completa do arquivo é mantida.
+
+```sh
+java -jar app.jar 1200 examples/componentes.tsv --somente-vencidos --tsv
+```
+
 Use `--tsv` para exportar a previsão para uma planilha. O relatório contém o
 cabeçalho `componente`, `previsto_km`, `saldo_km` e valores de quilometragem
 inteiros, sem unidades. Combine com `--ate-km` para exportar apenas as revisões

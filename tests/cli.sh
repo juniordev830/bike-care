@@ -53,6 +53,17 @@ done
 java -jar "$jar" 0 "$tmp/sem-pendencias.tsv" --tsv --ate-km 0 > "$tmp/saida"
 head -n 1 "$tmp/relatorio.tsv" > "$tmp/cabecalho.tsv"
 diff -u "$tmp/cabecalho.tsv" "$tmp/saida"
+# Strictly overdue omits the component due at the current odometer.
+head -n 1 "$tmp/todos" > "$tmp/vencidos"
+java -jar "$jar" 1200 "$fixture" --somente-vencidos > "$tmp/saida"
+diff -u "$tmp/vencidos" "$tmp/saida"
+head -n 2 "$tmp/relatorio.tsv" > "$tmp/vencidos.tsv"
+java -jar "$jar" 1200 "$fixture" --tsv --somente-vencidos --ate-km 50 > "$tmp/saida"
+diff -u "$tmp/vencidos.tsv" "$tmp/saida"
+java -jar "$jar" 100 "$tmp/sem-pendencias.tsv" --somente-vencidos --tsv > "$tmp/saida"
+diff -u "$tmp/cabecalho.tsv" "$tmp/saida"
+expect_error 'Uso:' 1200 "$fixture" --somente-vencidos --somente-vencidos
+
 # Literal component names must not become formulas when imported.
 printf 'componente\tultima_km\tintervalo_km\n=nome\t0\t20\n  +nome\t0\t10\n' > "$tmp/literal.tsv"
 java -jar "$jar" 0 "$tmp/literal.tsv" --tsv > "$tmp/saida"
@@ -66,6 +77,7 @@ expect_error 'Uso:' 1200 "$fixture" --tsv --ate-km
 printf 'Linha inválida\n' >> "$fixture"
 expect_error 'Esperadas 3 colunas' 1200 "$fixture" --ate-km 0
 expect_error 'Esperadas 3 colunas' 1200 "$fixture" --tsv
+expect_error 'Esperadas 3 colunas' 1200 "$fixture" --somente-vencidos --tsv
 
 printf '\xEF\xBB\xBFcomponente\tultima_km\tintervalo_km\nItem A\t0\t100\n\nItem B\t20\n' > "$tmp/coluna-ausente.tsv"
 expect_error 'Linha 4: Esperadas 3 colunas' 1200 "$tmp/coluna-ausente.tsv" --ate-km 0
@@ -118,4 +130,4 @@ for variant in futuro negativo intervalo overflow; do
     cmp "$tmp/faixa.tsv" "$tmp/faixa-original.tsv"
 done
 
-echo '33 cenários CLI OK'
+echo '38 cenários CLI OK'
