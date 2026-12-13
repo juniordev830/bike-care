@@ -14,7 +14,7 @@ fun forecast(current: Long, components: List<Component>): List<Service> {
     }.sortedWith(compareBy<Service> { it.remainingKm }.thenBy { it.name })
 }
 
-private fun readComponents(file: File): List<Component> =
+private fun readComponents(file: File, currentKm: Long): List<Component> =
     InputStreamReader(file.inputStream(), Charsets.UTF_8.newDecoder()).buffered().use { reader ->
         val rows = reader.lineSequence().mapIndexed { index, line ->
             IndexedValue(index + 1, if (index == 0) line.removePrefix("\uFEFF") else line)
@@ -30,6 +30,11 @@ private fun readComponents(file: File): List<Component> =
                 ?: throw IllegalArgumentException("Linha $line: ultima_km deve ser um inteiro de 64 bits")
             val intervalKm = cells[2].toLongOrNull()
                 ?: throw IllegalArgumentException("Linha $line: intervalo_km deve ser um inteiro de 64 bits")
+            require(lastKm in 0..currentKm) { "Linha $line: ultima_km deve estar entre 0 e $currentKm" }
+            require(intervalKm > 0) { "Linha $line: intervalo_km deve ser maior que zero" }
+            require(intervalKm <= Long.MAX_VALUE - lastKm) {
+                "Linha $line: intervalo_km excede a quilometragem máxima"
+            }
             // Kotlin lowercase() uses invariant case rules, as in BikeCare.validate.
             val firstLine = firstLineByName.putIfAbsent(cells[0].lowercase(), line)
             require(firstLine == null) {
@@ -73,8 +78,11 @@ fun main(args: Array<String>) {
                 else -> throw IllegalArgumentException(usage)
             }
         }
-        val components = readComponents(File(args[1]))
-        val services = forecast(args[0].toLong(), components)
+        val currentKm = args[0].toLongOrNull()
+            ?: throw IllegalArgumentException("KM_ATUAL deve ser um inteiro de 64 bits")
+        require(currentKm >= 0) { "Quilometragem negativa" }
+        val components = readComponents(File(args[1]), currentKm)
+        val services = forecast(currentKm, components)
         if (tsv) println("componente\tprevisto_km\tsaldo_km")
         for (service in services) {
             if (limitKm != null && service.remainingKm > limitKm) continue
