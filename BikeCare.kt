@@ -34,6 +34,16 @@ data class BikeStats(
 
 object BikeCare {
     private const val MAX_SNAPSHOT_BYTES = 1_000_000
+
+    // Kotlin's List interface is read-only, but its usual backing lists can
+    // still be mutated by Java callers. Published histories must reject writes.
+    private fun immutableHistories(state: BikeState): BikeState = state.copy(
+        components = java.util.List.copyOf(state.components),
+        rides = java.util.List.copyOf(state.rides),
+        services = java.util.List.copyOf(state.services)
+    )
+
+    private fun validatedResult(state: BikeState): BikeState = validate(immutableHistories(state))
     fun create(id: String, name: String, odometerKm: Long): BikeState {
         checkText(id, "ID", 40)
         checkText(name, "Nome", 100)
@@ -98,8 +108,8 @@ object BikeCare {
         require(state.components.none { it.name.equals(name.trim(), ignoreCase = true) }) {
             "Componente repetido"
         }
-        return validate(state.copy(components = state.components +
-            BikeComponent(name.trim(), intervalKm, lastServiceKm, warningKm)))
+        val updated = state.components + BikeComponent(name.trim(), intervalKm, lastServiceKm, warningKm)
+        return validatedResult(state.copy(components = updated))
     }
 
     fun removeComponent(state: BikeState, name: String): BikeState {
@@ -108,7 +118,8 @@ object BikeCare {
         require(state.services.none { it.component.equals(item.name, ignoreCase = true) }) {
             "Não pode remover componente com histórico"
         }
-        return validate(state.copy(components = state.components.filterNot { it.name == item.name }))
+        val updated = state.components.filterNot { it.name == item.name }
+        return validatedResult(state.copy(components = updated))
     }
 
     fun recordRide(state: BikeState, date: String, distanceKm: Long): BikeState {
@@ -119,7 +130,7 @@ object BikeCare {
             "Data de pedal anterior à última"
         }
         val next = Math.addExact(state.odometerKm, distanceKm)
-        return validate(state.copy(
+        return validatedResult(state.copy(
             odometerKm = next,
             rides = state.rides + RideEntry(date, distanceKm, next)
         ))
@@ -130,11 +141,13 @@ object BikeCare {
         checkDate(date)
         checkOptionalText(note, "Observação", 200)
         val item = find(state, name)
-        return validate(state.copy(
-            components = state.components.map {
-                if (it.name == item.name) it.copy(lastServiceKm = state.odometerKm) else it
-            },
-            services = state.services + ServiceEntry(date, item.name, state.odometerKm, note.trim())
+        val updatedComponents = state.components.map {
+            if (it.name == item.name) it.copy(lastServiceKm = state.odometerKm) else it
+        }
+        val updatedServices = state.services + ServiceEntry(date, item.name, state.odometerKm, note.trim())
+        return validatedResult(state.copy(
+            components = updatedComponents,
+            services = updatedServices
         ))
     }
 
@@ -260,7 +273,7 @@ object BikeCare {
             }
         }
         state = state.copy(components = components, rides = rides, services = services)
-        return validateSnapshot(state)
+        return validateSnapshot(immutableHistories(state))
     }
 
     fun summary(state: BikeState): String {
