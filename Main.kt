@@ -59,9 +59,10 @@ fun main(args: Array<String>) {
             check(runCatching { forecast(Long.MAX_VALUE, listOf(Component("x", Long.MAX_VALUE, 1))) }.isFailure)
             println("3 cenários OK"); return
         }
-        val usage = "Uso: java -jar app.jar KM_ATUAL componentes.tsv [--ate-km N] [--tsv]"
+        val usage = "Uso: java -jar app.jar KM_ATUAL componentes.tsv [--ate-km N] [--somente-vencidos] [--tsv]"
         require(args.size >= 2) { usage }
         var limitKm: Long? = null
+        var onlyOverdue = false
         var tsv = false
         var index = 2
         while (index < args.size) {
@@ -70,6 +71,10 @@ fun main(args: Array<String>) {
                     require(limitKm == null && index < args.size && !args[index].startsWith("--")) { usage }
                     limitKm = args[index++].toLongOrNull()?.takeIf { it >= 0 }
                         ?: throw IllegalArgumentException("Limite em km inválido: informe um inteiro não negativo")
+                }
+                "--somente-vencidos" -> {
+                    require(!onlyOverdue) { usage }
+                    onlyOverdue = true
                 }
                 "--tsv" -> {
                     require(!tsv) { usage }
@@ -85,6 +90,7 @@ fun main(args: Array<String>) {
         val services = forecast(currentKm, components)
         if (tsv) println("componente\tprevisto_km\tsaldo_km")
         for (service in services) {
+            if (onlyOverdue && service.remainingKm >= 0) continue
             if (limitKm != null && service.remainingKm > limitKm) continue
             if (tsv) {
                 println("${spreadsheetName(service.name)}\t${service.dueKm}\t${service.remainingKm}")
