@@ -59,11 +59,12 @@ fun main(args: Array<String>) {
             check(runCatching { forecast(Long.MAX_VALUE, listOf(Component("x", Long.MAX_VALUE, 1))) }.isFailure)
             println("3 cenários OK"); return
         }
-        val usage = "Uso: java -jar app.jar KM_ATUAL componentes.tsv [--ate-km N] [--somente-vencidos] [--tsv]"
+        val usage = "Uso: java -jar app.jar KM_ATUAL componentes.tsv [--ate-km N] [--somente-vencidos] [--tsv|--resumo]"
         require(args.size >= 2) { usage }
         var limitKm: Long? = null
         var onlyOverdue = false
         var tsv = false
+        var summary = false
         var index = 2
         while (index < args.size) {
             when (args[index++]) {
@@ -77,8 +78,12 @@ fun main(args: Array<String>) {
                     onlyOverdue = true
                 }
                 "--tsv" -> {
-                    require(!tsv) { usage }
+                    require(!tsv && !summary) { usage }
                     tsv = true
+                }
+                "--resumo" -> {
+                    require(!summary && !tsv) { usage }
+                    summary = true
                 }
                 else -> throw IllegalArgumentException(usage)
             }
@@ -87,11 +92,18 @@ fun main(args: Array<String>) {
             ?: throw IllegalArgumentException("KM_ATUAL deve ser um inteiro de 64 bits")
         require(currentKm >= 0) { "Quilometragem negativa" }
         val components = readComponents(File(args[1]), currentKm)
-        val services = forecast(currentKm, components)
+        val services = forecast(currentKm, components).filter {
+            (!onlyOverdue || it.remainingKm < 0) && (limitKm == null || it.remainingKm <= limitKm)
+        }
+        if (summary) {
+            val overdue = services.count { it.remainingKm < 0 }
+            val dueNow = services.count { it.remainingKm == 0L }
+            val future = services.size - overdue - dueNow
+            println("""{"total":${services.size},"vencidos":$overdue,"previstos_agora":$dueNow,"futuros":$future}""")
+            return
+        }
         if (tsv) println("componente\tprevisto_km\tsaldo_km")
         for (service in services) {
-            if (onlyOverdue && service.remainingKm >= 0) continue
-            if (limitKm != null && service.remainingKm > limitKm) continue
             if (tsv) {
                 println("${spreadsheetName(service.name)}\t${service.dueKm}\t${service.remainingKm}")
             } else {

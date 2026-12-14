@@ -130,4 +130,18 @@ for variant in futuro negativo intervalo overflow; do
     cmp "$tmp/faixa.tsv" "$tmp/faixa-original.tsv"
 done
 
-echo '38 cenários CLI OK'
+# Read-only aggregate output keeps the selected filters without exposing names.
+fixture=$tmp/resumo-input.tsv
+printf 'componente\tultima_km\tintervalo_km\nFreio\t1000\t250\nCorrente\t0\t1000\nPneu\t1100\t500\nCabo\t1000\t200\n' > "$fixture"
+cp "$fixture" "$tmp/original.tsv"
+java -jar "$jar" 1200 "$fixture" --resumo > "$tmp/saida"
+grep -Fx '{"total":4,"vencidos":1,"previstos_agora":1,"futuros":2}' "$tmp/saida"
+java -jar "$jar" 1200 "$fixture" --ate-km 0 --resumo > "$tmp/saida"
+grep -Fx '{"total":2,"vencidos":1,"previstos_agora":1,"futuros":0}' "$tmp/saida"
+java -jar "$jar" 1200 "$fixture" --resumo --somente-vencidos > "$tmp/saida"
+grep -Fx '{"total":1,"vencidos":1,"previstos_agora":0,"futuros":0}' "$tmp/saida"
+expect_error 'Uso:' 1200 "$fixture" --tsv --resumo
+expect_error 'Uso:' 1200 "$fixture" --resumo --resumo
+cmp "$fixture" "$tmp/original.tsv"
+
+echo '43 cenários CLI OK'

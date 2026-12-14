@@ -46,6 +46,11 @@ selecionadas; se não houver correspondências, sai apenas o cabeçalho.
 java -jar app.jar 1200 examples/componentes.tsv --ate-km 50 --tsv > previsao.tsv
 ```
 
+Use `--resumo` no lugar de `--tsv` para exportar apenas as contagens em JSON:
+total selecionado, revisões vencidas, previstas na quilometragem atual e futuras.
+A opção respeita os filtros, sem mostrar os nomes dos componentes nem o odômetro.
+O TSV original não é alterado.
+
 O relatório prefixa um apóstrofo em nomes que podem ser interpretados como
 fórmulas ou como campos entre aspas. A saída sem `--tsv` mantém o nome original.
 Ao importar dados de terceiros, selecione o tipo texto na coluna `componente`.
