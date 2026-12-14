@@ -35,6 +35,9 @@ data class BikeStats(
 object BikeCare {
     private const val MAX_SNAPSHOT_BYTES = 1_000_000
 
+    // Match the existing snapshot and CLI identity rules, without changing stored spelling.
+    private fun componentKey(name: String): String = name.lowercase()
+
     // Kotlin's List interface is read-only, but its usual backing lists can
     // still be mutated by Java callers. Published histories must reject writes.
     private fun immutableHistories(state: BikeState): BikeState = state.copy(
@@ -58,7 +61,7 @@ object BikeCare {
         val names = mutableSetOf<String>()
         state.components.forEach {
             checkText(it.name, "Componente", 100)
-            require(names.add(it.name.lowercase())) { "Componente repetido" }
+            require(names.add(componentKey(it.name))) { "Componente repetido" }
             require(it.intervalKm > 0 && it.warningKm >= 0) { "Intervalo inválido" }
             require(it.lastServiceKm in 0..state.odometerKm) { "Último serviço inválido" }
             Math.addExact(it.lastServiceKm, it.intervalKm)
@@ -91,7 +94,7 @@ object BikeCare {
             checkText(it.component, "Componente", 100)
             checkOptionalText(it.note, "Observação", 200)
             require(it.odometerKm in 0..state.odometerKm) { "Serviço com odômetro inválido" }
-            require(it.component.lowercase() in names) { "Serviço de componente desconhecido" }
+            require(componentKey(it.component) in names) { "Serviço de componente desconhecido" }
         }
         return state
     }
@@ -105,7 +108,7 @@ object BikeCare {
     ): BikeState {
         validate(state)
         checkText(name, "Componente", 100)
-        require(state.components.none { it.name.equals(name.trim(), ignoreCase = true) }) {
+        require(state.components.none { componentKey(it.name) == componentKey(name.trim()) }) {
             "Componente repetido"
         }
         val updated = state.components + BikeComponent(name.trim(), intervalKm, lastServiceKm, warningKm)
@@ -115,7 +118,7 @@ object BikeCare {
     fun removeComponent(state: BikeState, name: String): BikeState {
         validate(state)
         val item = find(state, name)
-        require(state.services.none { it.component.equals(item.name, ignoreCase = true) }) {
+        require(state.services.none { componentKey(it.component) == componentKey(item.name) }) {
             "Não pode remover componente com histórico"
         }
         val updated = state.components.filterNot { it.name == item.name }
@@ -301,7 +304,7 @@ object BikeCare {
     }
 
     private fun find(state: BikeState, name: String): BikeComponent =
-        state.components.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+        state.components.firstOrNull { componentKey(it.name) == componentKey(name.trim()) }
             ?: throw IllegalArgumentException("Componente não encontrado: $name")
 
     private fun checkDate(date: String) {
