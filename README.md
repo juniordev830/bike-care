@@ -84,7 +84,7 @@ não aceitam alterações diretas, inclusive em código Java. Operações que re
 um novo estado também separam as listas fornecidas pelo chamador. O construtor de
 `BikeState` e o método `copy`, quando usados diretamente, não fazem essa cópia.
 
-`recordService` atualiza a quilometragem da última manutenção e registra a ocorrência. `removeComponent` impede excluir componentes com histórico de manutenção. `stats` apresenta distância registrada, média por pedal, maior pedal e quantidade de serviços.
+`recordService` atualiza a quilometragem da última manutenção e registra a ocorrência. Novos pedais e serviços usam o odômetro atual, por isso não podem ter data anterior a um pedal ou serviço já registrado. Registros no mesmo dia são aceitos; snapshots antigos não são reescritos. `removeComponent` impede excluir componentes com histórico de manutenção. `stats` apresenta distância registrada, média por pedal, maior pedal e quantidade de serviços.
 
 A biblioteca usa a mesma regra do TSV para identificar componentes ao cadastrar, buscar e associar serviços: converte os nomes para minúsculas sem depender do idioma do sistema. A grafia original fica no histórico; caracteres que continuam distintos após a conversão, como `i` e `ı`, não compartilham serviços.
 

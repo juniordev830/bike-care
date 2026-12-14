@@ -48,6 +48,19 @@ fun main() {
             assertEquals(serviced.services, removed.services)
             fails { BikeCare.removeComponent(removed, "Pino ı") }
         },
+        "new rides and services preserve the chronology of the shared odometer" to {
+            val ridden = BikeCare.recordRide(sample(), "2026-11-08", 50)
+            val before = BikeCare.toTsv(ridden)
+            fails { BikeCare.recordService(ridden, "2026-11-07", "Corrente") }
+            assertEquals(before, BikeCare.toTsv(ridden))
+            val serviced = BikeCare.recordService(ridden, "2026-11-10", "Corrente")
+            val restored = BikeCare.fromTsv(BikeCare.toTsv(serviced))
+            fails { BikeCare.recordRide(restored, "2026-11-09", 30) }
+            fails { BikeCare.recordService(restored, "2026-11-09", "Freios") }
+            val sameDay = BikeCare.recordRide(restored, "2026-11-10", 30)
+            assertEquals(1280L, BikeCare.recordService(sameDay, "2026-11-10", "Freios").services.last().odometerKm)
+            assertEquals(restored, BikeCare.fromTsv(BikeCare.toTsv(restored)))
+        },
         "reject negative odometer" to {
             fails { BikeCare.create("a", "Bicicleta", -1) }
         },
