@@ -125,13 +125,22 @@ object BikeCare {
         return validatedResult(state.copy(components = updated))
     }
 
+    // New entries use the current odometer, so they cannot predate an event
+    // already recorded. Existing snapshots remain readable without rewriting.
+    private fun checkHistoryDate(state: BikeState, date: String, event: String) {
+        checkDate(date)
+        require(state.rides.lastOrNull()?.let { date >= it.date } ?: true) {
+            "Data de $event anterior à última data de pedal"
+        }
+        require(state.services.none { date < it.date }) {
+            "Data de $event anterior à última data de manutenção"
+        }
+    }
+
     fun recordRide(state: BikeState, date: String, distanceKm: Long): BikeState {
         validate(state)
-        checkDate(date)
+        checkHistoryDate(state, date, "pedal")
         require(distanceKm in 1..1000) { "Distância inválida" }
-        require(state.rides.isEmpty() || date >= state.rides.last().date) {
-            "Data de pedal anterior à última"
-        }
         val next = Math.addExact(state.odometerKm, distanceKm)
         return validatedResult(state.copy(
             odometerKm = next,
@@ -141,7 +150,7 @@ object BikeCare {
 
     fun recordService(state: BikeState, date: String, name: String, note: String = ""): BikeState {
         validate(state)
-        checkDate(date)
+        checkHistoryDate(state, date, "manutenção")
         checkOptionalText(note, "Observação", 200)
         val item = find(state, name)
         val updatedComponents = state.components.map {
