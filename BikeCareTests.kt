@@ -29,6 +29,25 @@ fun main() {
             assertEquals(0L, bike.odometerKm)
             assertEquals(0, bike.components.size)
         },
+        "service updates only the matching component after TSV restore" to {
+            val snapshot = "BIKECARE\t1\nBIKE\ta\tBike\t100\n" +
+                "COMPONENT\tPino I\t80\t0\t10\nCOMPONENT\tPino ı\t90\t0\t10\n"
+            val loaded = BikeCare.fromTsv(snapshot)
+            val updated = BikeCare.recordService(loaded, "2026-11-08", " PINO ı ")
+            assertEquals("Pino ı", updated.services.single().component)
+            assertEquals(listOf(0L, 100L), updated.components.map { it.lastServiceKm })
+            assertEquals(listOf(0L, 0L), loaded.components.map { it.lastServiceKm })
+            assertEquals(updated, BikeCare.fromTsv(BikeCare.toTsv(updated)))
+        },
+        "service history does not prevent removing a distinct component" to {
+            val bare = BikeCare.create("a", "Bike", 100)
+            val withParts = BikeCare.addComponent(BikeCare.addComponent(bare, "Pino ı", 80), "Pino I", 90)
+            val serviced = BikeCare.recordService(withParts, "2026-11-08", "Pino ı")
+            val removed = BikeCare.removeComponent(serviced, "PINO I")
+            assertEquals(listOf("Pino ı"), removed.components.map { it.name })
+            assertEquals(serviced.services, removed.services)
+            fails { BikeCare.removeComponent(removed, "Pino ı") }
+        },
         "reject negative odometer" to {
             fails { BikeCare.create("a", "Bicicleta", -1) }
         },
