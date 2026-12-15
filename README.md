@@ -37,6 +37,10 @@ inclui uma revisão prevista para a quilometragem atual. Pode ser combinado com
 java -jar app.jar 1200 examples/componentes.tsv --somente-vencidos --tsv
 ```
 
+Use `--somente-no-limite` para mostrar apenas as revisões previstas na
+quilometragem atual (saldo zero). A opção é exclusiva dos outros filtros
+de situação e pode ser combinada com `--tsv` ou `--resumo`.
+
 Use `--somente-futuros` para planejar as próximas revisões sem misturá-las
 com as vencidas ou previstas para o odômetro atual. Combine, por exemplo, com
 `--ate-km 50` para ver revisões previstas acima do odômetro atual e até 50 km

@@ -154,4 +154,11 @@ expect_error 'Uso:' 1200 "$fixture" --somente-futuros --somente-vencidos
 expect_error 'Uso:' 1200 "$fixture" --somente-vencidos --somente-futuros
 expect_error 'Uso:' 1200 "$fixture" --somente-futuros --somente-futuros
 
-echo '48 cenários CLI OK'
+
+java -jar "$jar" 1200 "$fixture" --somente-no-limite --ate-km 0 --resumo > "$tmp/saida"
+grep -Fx '{"total":1,"vencidos":0,"previstos_agora":1,"futuros":0}' "$tmp/saida" >/dev/null
+expect_error 'Uso:' 1200 "$fixture" --somente-no-limite --somente-futuros
+expect_error 'Uso:' 1200 "$fixture" --somente-vencidos --somente-no-limite
+expect_error 'Uso:' 1200 "$fixture" --somente-no-limite --somente-no-limite
+
+echo '52 cenários CLI OK'
