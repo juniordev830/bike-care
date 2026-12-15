@@ -59,10 +59,11 @@ fun main(args: Array<String>) {
             check(runCatching { forecast(Long.MAX_VALUE, listOf(Component("x", Long.MAX_VALUE, 1))) }.isFailure)
             println("3 cenários OK"); return
         }
-        val usage = "Uso: java -jar app.jar KM_ATUAL componentes.tsv [--ate-km N] [--somente-vencidos] [--tsv|--resumo]"
+        val usage = "Uso: java -jar app.jar KM_ATUAL componentes.tsv [--ate-km N] [--somente-vencidos|--somente-futuros] [--tsv|--resumo]"
         require(args.size >= 2) { usage }
         var limitKm: Long? = null
         var onlyOverdue = false
+        var onlyFuture = false
         var tsv = false
         var summary = false
         var index = 2
@@ -74,8 +75,12 @@ fun main(args: Array<String>) {
                         ?: throw IllegalArgumentException("Limite em km inválido: informe um inteiro não negativo")
                 }
                 "--somente-vencidos" -> {
-                    require(!onlyOverdue) { usage }
+                    require(!onlyOverdue && !onlyFuture) { usage }
                     onlyOverdue = true
+                }
+                "--somente-futuros" -> {
+                    require(!onlyFuture && !onlyOverdue) { usage }
+                    onlyFuture = true
                 }
                 "--tsv" -> {
                     require(!tsv && !summary) { usage }
@@ -93,7 +98,9 @@ fun main(args: Array<String>) {
         require(currentKm >= 0) { "Quilometragem negativa" }
         val components = readComponents(File(args[1]), currentKm)
         val services = forecast(currentKm, components).filter {
-            (!onlyOverdue || it.remainingKm < 0) && (limitKm == null || it.remainingKm <= limitKm)
+            (!onlyOverdue || it.remainingKm < 0) &&
+                (!onlyFuture || it.remainingKm > 0) &&
+                (limitKm == null || it.remainingKm <= limitKm)
         }
         if (summary) {
             val overdue = services.count { it.remainingKm < 0 }

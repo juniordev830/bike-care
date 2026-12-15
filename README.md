@@ -37,6 +37,12 @@ inclui uma revisão prevista para a quilometragem atual. Pode ser combinado com
 java -jar app.jar 1200 examples/componentes.tsv --somente-vencidos --tsv
 ```
 
+Use `--somente-futuros` para planejar as próximas revisões sem misturá-las
+com as vencidas ou previstas para o odômetro atual. Combine, por exemplo, com
+`--ate-km 50` para ver revisões previstas acima do odômetro atual e até 50 km
+adiante (inclusive). Funciona com `--tsv` e `--resumo`, mas não pode ser
+combinado com `--somente-vencidos`.
+
 Use `--tsv` para exportar a previsão para uma planilha. O relatório contém o
 cabeçalho `componente`, `previsto_km`, `saldo_km` e valores de quilometragem
 inteiros, sem unidades. Combine com `--ate-km` para exportar apenas as revisões
