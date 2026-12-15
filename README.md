@@ -77,21 +77,42 @@ quando o intervalo não é positivo ou quando a soma excede a faixa de 64 bits. 
 
 O arquivo `BikeCare.kt` oferece os seguintes tipos: `BikeState`, `BikeComponent`, `RideEntry`, `ServiceEntry`, `DueItem`, `DueStatus`, `RidePreview` e `BikeStats`.
 
-Exemplo de integração em código Kotlin:
+Para usar a biblioteca pela primeira vez, salve o exemplo completo abaixo
+como `ExemploBike.kt` na raiz do clone. Ele usa dados fictícios, simula um
+pedal sem alterar o odômetro e testa a exportação e restauração em memória.
 
 ```kotlin
-var bike = BikeCare.create("mtb-29", "MTB Aro 29", 1200)
-bike = BikeCare.addComponent(bike, "Corrente", intervalKm = 1000, lastServiceKm = 300)
-bike = BikeCare.addComponent(bike, "Freios", intervalKm = 500, lastServiceKm = 1000)
-bike = BikeCare.recordRide(bike, "2026-11-08", 80)
+fun main() {
+    var bike = BikeCare.create("mtb-29", "MTB Aro 29", 1200)
+    bike = BikeCare.addComponent(bike, "Corrente", intervalKm = 1000, lastServiceKm = 300)
+    bike = BikeCare.addComponent(bike, "Freios", intervalKm = 500, lastServiceKm = 1000)
+    bike = BikeCare.recordRide(bike, "2026-11-08", 80)
 
-val alertas = BikeCare.forecast(bike)
-val simulacao = BikeCare.previewRide(bike, 100)
-val resumo = BikeCare.summary(bike)
-val snapshot = BikeCare.toTsv(bike)
-val recuperado = BikeCare.fromTsv(snapshot)
-check(recuperado == bike)
+    val alertas = BikeCare.forecast(bike)
+    val simulacao = BikeCare.previewRide(bike, 100)
+    val resumo = BikeCare.summary(bike)
+    val snapshot = BikeCare.toTsv(bike)
+    val recuperado = BikeCare.fromTsv(snapshot)
+    check(recuperado == bike)
+    check(simulacao.projectedKm == 1380L)
+    println("Componentes previstos: ${alertas.size}")
+    println("Odômetro registrado: ${recuperado.odometerKm} km")
+    println("Odômetro simulado: ${simulacao.projectedKm} km")
+    println(resumo)
+}
 ```
+
+Compile apenas a biblioteca e o exemplo. A CLI de `Main.kt` é independente
+e não é necessária para esta execução:
+
+```sh
+kotlinc BikeCare.kt ExemploBike.kt -include-runtime -d exemplo-bike.jar
+java -jar exemplo-bike.jar
+```
+
+A saída começa com 2 componentes previstos, 1280 km registrados e 1380 km
+simulados, seguida do resumo da bicicleta. Não é necessário criar um TSV
+para experimentar a API; o snapshot do exemplo existe apenas em memória.
 
 As operações retornam um novo `BikeState`, sem modificar o estado anterior.
 As listas de componentes, pedais e serviços criadas ou importadas pela biblioteca
