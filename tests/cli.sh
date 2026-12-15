@@ -144,4 +144,14 @@ expect_error 'Uso:' 1200 "$fixture" --tsv --resumo
 expect_error 'Uso:' 1200 "$fixture" --resumo --resumo
 cmp "$fixture" "$tmp/original.tsv"
 
-echo '43 cenários CLI OK'
+# Plan scheduled work after todays odometer without already due entries.
+java -jar "$jar" 1200 "$fixture" --somente-futuros --ate-km 50 > "$tmp/saida"
+grep -Fx $'Freio\tprevisto=1250 km\tsaldo=50 km' "$tmp/saida" >/dev/null
+[[ $(wc -l < "$tmp/saida") == 1 ]]
+java -jar "$jar" 1200 "$fixture" --somente-futuros --ate-km 0 --resumo > "$tmp/saida"
+grep -Fx '{"total":0,"vencidos":0,"previstos_agora":0,"futuros":0}' "$tmp/saida" >/dev/null
+expect_error 'Uso:' 1200 "$fixture" --somente-futuros --somente-vencidos
+expect_error 'Uso:' 1200 "$fixture" --somente-vencidos --somente-futuros
+expect_error 'Uso:' 1200 "$fixture" --somente-futuros --somente-futuros
+
+echo '48 cenários CLI OK'
