@@ -58,10 +58,10 @@ object BikeCare {
         checkText(state.id, "ID", 40)
         checkText(state.name, "Nome", 100)
         require(state.odometerKm >= 0) { "Odômetro negativo" }
-        val names = mutableSetOf<String>()
+        val componentsByName = mutableMapOf<String, BikeComponent>()
         state.components.forEach {
             checkText(it.name, "Componente", 100)
-            require(names.add(componentKey(it.name))) { "Componente repetido" }
+            require(componentsByName.putIfAbsent(componentKey(it.name), it) == null) { "Componente repetido" }
             require(it.intervalKm > 0 && it.warningKm >= 0) { "Intervalo inválido" }
             require(it.lastServiceKm in 0..state.odometerKm) { "Último serviço inválido" }
             Math.addExact(it.lastServiceKm, it.intervalKm)
@@ -94,7 +94,12 @@ object BikeCare {
             checkText(it.component, "Componente", 100)
             checkOptionalText(it.note, "Observação", 200)
             require(it.odometerKm in 0..state.odometerKm) { "Serviço com odômetro inválido" }
-            require(componentKey(it.component) in names) { "Serviço de componente desconhecido" }
+            val component = requireNotNull(componentsByName[componentKey(it.component)]) {
+                "Serviço de componente desconhecido"
+            }
+            require(it.odometerKm <= component.lastServiceKm) {
+                "Último serviço do componente anterior ao histórico de manutenção"
+            }
         }
         return state
     }
