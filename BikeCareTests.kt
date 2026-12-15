@@ -24,6 +24,22 @@ private fun sample(): BikeState =
 
 fun main() {
     val tests = linkedMapOf<String, () -> Unit>(
+        "service history cannot be newer than the forecast baseline" to {
+            val serviced = BikeCare.recordService(sample(), "2026-11-08", "Corrente")
+            val snapshot = BikeCare.toTsv(serviced)
+            val damaged = snapshot.replace(
+                "COMPONENT\tCorrente\t1000\t1200\t150",
+                "COMPONENT\tCorrente\t1000\t0\t150"
+            ).replace("SERVICE\t2026-11-08\tCorrente", "SERVICE\t2026-11-08\tCORRENTE")
+            fails { BikeCare.fromTsv(damaged) }
+            val wrongState = serviced.copy(components = serviced.components.map {
+                if (it.name == "Corrente") it.copy(lastServiceKm = 0) else it
+            })
+            fails { BikeCare.toTsv(wrongState) }
+            fails { BikeCare.forecast(wrongState) }
+            assertEquals(2200L, BikeCare.forecast(BikeCare.fromTsv(snapshot))
+                .single { it.name == "Corrente" }.dueKm)
+        },
         "create profile" to {
             val bike = BikeCare.create("a", "Bicicleta", 0)
             assertEquals(0L, bike.odometerKm)
@@ -194,7 +210,7 @@ fun main() {
             assertEquals(2, serviced.components.size)
         },
         "commands detach histories supplied by the caller" to {
-            val components = sample().components.toMutableList()
+            val components = BikeCare.recordService(sample(), "2026-11-08", "Corrente").components.toMutableList()
             val rides = mutableListOf(RideEntry("2026-11-08", 40, 1240))
             val services = mutableListOf(ServiceEntry("2026-11-08", "Corrente", 1200, "Revisada"))
             val supplied = sample().copy(

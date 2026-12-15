@@ -97,6 +97,10 @@ um novo estado também separam as listas fornecidas pelo chamador. O construtor 
 
 `recordService` atualiza a quilometragem da última manutenção e registra a ocorrência. Novos pedais e serviços usam o odômetro atual, por isso não podem ter data anterior a um pedal ou serviço já registrado. Registros no mesmo dia são aceitos; snapshots antigos não são reescritos. `removeComponent` impede excluir componentes com histórico de manutenção. `stats` apresenta distância registrada, média por pedal, maior pedal e quantidade de serviços.
 
+Se o histórico contém uma manutenção do componente, seu odômetro não pode
+ser maior que a quilometragem de última manutenção usada na previsão. Isso
+evita que o snapshot restaure alertas com uma referência anterior ao histórico.
+
 A biblioteca usa a mesma regra do TSV para identificar componentes ao cadastrar, buscar e associar serviços: converte os nomes para minúsculas sem depender do idioma do sistema. A grafia original fica no histórico; caracteres que continuam distintos após a conversão, como `i` e `ı`, não compartilham serviços.
 
 Os status de previsão são `OVERDUE` (vencido), `DUE_SOON` (próximo) e `OK`. A simulação de um pedal não modifica o odômetro. Os snapshots TSV são versionados e validados na importação. A biblioteca recusa caracteres Unicode incompletos para evitar substituição silenciosa ao gravar em UTF-8.
