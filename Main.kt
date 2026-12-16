@@ -26,6 +26,7 @@ private fun readComponents(file: File, currentKm: Long): List<Component> =
         rows.asSequence().map { (line, row) ->
             val cells = row.split('\t')
             require(cells.size == 3) { "Linha $line: Esperadas 3 colunas" }
+            require(cells[0].isNotBlank()) { "Linha $line: componente não pode estar vazio" }
             val lastKm = cells[1].toLongOrNull()
                 ?: throw IllegalArgumentException("Linha $line: ultima_km deve ser um inteiro de 64 bits")
             val intervalKm = cells[2].toLongOrNull()
