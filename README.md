@@ -4,6 +4,22 @@
 
 Ferramenta local em Kotlin para acompanhar quilometragem e manutenção de bicicletas. A nova biblioteca mantém histórico imutável de pedais, componentes, serviços, alertas de revisão e snapshots TSV. **Intervalos são configurados pelo ciclista e não substituem o manual do fabricante.**
 
+## Como o Bike Care funciona hoje
+
+```mermaid
+flowchart TD
+    cli["Terminal: odômetro e TSV"] --> input["Main.kt: lê arquivo ou stdin e valida"]
+    input --> forecast["forecast: calcula prazos por componente"]
+    forecast --> report["Terminal: listagem ou resumo"]
+
+    call["Programa Kotlin: chamadas à biblioteca"] --> domain["BikeCare.kt: regras de pedal e manutenção"]
+    domain --> state["BikeState: histórico imutável"]
+    domain --> query["Consultas, estatísticas e simulação"]
+    domain --> snapshot["Exportação e restauração de snapshot TSV"]
+```
+
+Há dois fluxos independentes. A [CLI](Main.kt) lê a quilometragem atual e a lista de componentes (por exemplo, [este TSV](examples/componentes.tsv)), calcula os prazos e imprime o resultado. A [biblioteca](BikeCare.kt) permite registrar pedais e serviços em um novo estado, consultar o histórico e exportar ou restaurar snapshots. O TSV de componentes da CLI não é o snapshot da biblioteca. Android, Compose e Room aparecem na [proposta de arquitetura](ARQUITETURA.md), não no código implementado.
+
 ## Requisitos
 
 JDK 17+ e compilador Kotlin 2.1.0 ou compatível. Não precisa de banco de dados, rede nem dependências externas.
