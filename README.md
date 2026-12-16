@@ -84,6 +84,12 @@ só com espaços recebem o mesmo diagnóstico. Para números, também indica a
 coluna, inclusive quando a última revisão passa da quilometragem atual,
 quando o intervalo não é positivo ou quando a soma excede a faixa de 64 bits. Veja a [especificação](docs/SPEC-DIAGNOSTICO-TSV-COMPONENTES.md).
 
+
+Para validar o cadastro sem exibir nomes nem gerar previsão, use
+`java -jar app.jar 1200 componentes.tsv --validar`. Um cadastro com quatro
+componentes retorna `{"componentes":4}`. Também aceita `-` para ler da
+entrada padrão e não se combina com filtros ou outros formatos.
+
 ## Nova biblioteca de domínio
 
 O arquivo `BikeCare.kt` oferece os seguintes tipos: `BikeState`, `BikeComponent`, `RideEntry`, `ServiceEntry`, `DueItem`, `DueStatus`, `RidePreview` e `BikeStats`.

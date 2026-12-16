@@ -172,4 +172,11 @@ diff -u "$tmp/esperado" "$tmp/saida"
 expect_error 'O TSV deve estar codificado em UTF-8 válido' 0 - < "$tmp/utf8-invalido.tsv"
 expect_error 'Linha 4: Esperadas 3 colunas' 1200 - --resumo < "$tmp/coluna-ausente.tsv"
 
-echo '55 cenários CLI OK'
+java -jar "$jar" 1200 "$fixture" --validar > "$tmp/saida"
+grep -Fx '{"componentes":4}' "$tmp/saida" >/dev/null
+java -jar "$jar" 1200 - --validar < "$fixture" > "$tmp/saida"
+grep -Fx '{"componentes":4}' "$tmp/saida" >/dev/null
+expect_error 'Linha 4: Esperadas 3 colunas' 1200 - --validar < "$tmp/coluna-ausente.tsv"
+expect_error 'Uso:' 1200 "$fixture" --validar --resumo
+expect_error 'Uso:' 1200 "$fixture" --validar --ate-km 0
+echo '60 cenários CLI OK'
