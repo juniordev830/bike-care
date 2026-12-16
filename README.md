@@ -16,6 +16,16 @@ java -jar app.jar 1200 examples/componentes.tsv
 java -jar app.jar --self-test
 ```
 
+Para receber o TSV de outro comando sem gravá-lo em um novo arquivo, use `-`
+no lugar do caminho. A entrada padrão segue as mesmas regras de validação,
+inclusive para UTF-8 e números de linha:
+
+```sh
+java -jar app.jar 1200 - --resumo < examples/componentes.tsv
+```
+
+Saída esperada: `{"total":2,"vencidos":1,"previstos_agora":0,"futuros":1}`.
+
 A função `forecast(current, components)` continua funcionando sem alterações.
 Use `--ate-km N` para listar somente os componentes cujo saldo de manutenção é
 menor ou igual a `N`, incluindo os já vencidos. O limite é um inteiro não negativo.

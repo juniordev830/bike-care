@@ -1,4 +1,5 @@
 import java.io.File
+import java.io.InputStream
 import java.io.InputStreamReader
 import java.nio.charset.CharacterCodingException
 
@@ -14,8 +15,8 @@ fun forecast(current: Long, components: List<Component>): List<Service> {
     }.sortedWith(compareBy<Service> { it.remainingKm }.thenBy { it.name })
 }
 
-private fun readComponents(file: File, currentKm: Long): List<Component> =
-    InputStreamReader(file.inputStream(), Charsets.UTF_8.newDecoder()).buffered().use { reader ->
+private fun readComponents(input: InputStream, currentKm: Long): List<Component> =
+    InputStreamReader(input, Charsets.UTF_8.newDecoder()).buffered().use { reader ->
         val rows = reader.lineSequence().mapIndexed { index, line ->
             IndexedValue(index + 1, if (index == 0) line.removePrefix("\uFEFF") else line)
         }.filter { it.value.isNotBlank() }.iterator()
@@ -60,7 +61,7 @@ fun main(args: Array<String>) {
             check(runCatching { forecast(Long.MAX_VALUE, listOf(Component("x", Long.MAX_VALUE, 1))) }.isFailure)
             println("3 cenários OK"); return
         }
-        val usage = "Uso: java -jar app.jar KM_ATUAL componentes.tsv [--ate-km N] [--somente-vencidos|--somente-futuros|--somente-no-limite] [--tsv|--resumo]"
+        val usage = "Uso: java -jar app.jar KM_ATUAL (componentes.tsv|-) [--ate-km N] [--somente-vencidos|--somente-futuros|--somente-no-limite] [--tsv|--resumo]"
         require(args.size >= 2) { usage }
         var limitKm: Long? = null
         var onlyOverdue = false
@@ -102,7 +103,8 @@ fun main(args: Array<String>) {
         val currentKm = args[0].toLongOrNull()
             ?: throw IllegalArgumentException("KM_ATUAL deve ser um inteiro de 64 bits")
         require(currentKm >= 0) { "Quilometragem negativa" }
-        val components = readComponents(File(args[1]), currentKm)
+        val input = if (args[1] == "-") System.`in` else File(args[1]).inputStream()
+        val components = readComponents(input, currentKm)
         val services = forecast(currentKm, components).filter {
             (!onlyOverdue || it.remainingKm < 0) &&
                 (!onlyFuture || it.remainingKm > 0) &&
