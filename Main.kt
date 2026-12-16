@@ -61,7 +61,7 @@ fun main(args: Array<String>) {
             check(runCatching { forecast(Long.MAX_VALUE, listOf(Component("x", Long.MAX_VALUE, 1))) }.isFailure)
             println("3 cenários OK"); return
         }
-        val usage = "Uso: java -jar app.jar KM_ATUAL (componentes.tsv|-) [--ate-km N] [--somente-vencidos|--somente-futuros|--somente-no-limite] [--tsv|--resumo]"
+        val usage = "Uso: java -jar app.jar KM_ATUAL (componentes.tsv|-) [--ate-km N] [--somente-vencidos|--somente-futuros|--somente-no-limite] [--tsv|--resumo|--validar]"
         require(args.size >= 2) { usage }
         var limitKm: Long? = null
         var onlyOverdue = false
@@ -69,6 +69,7 @@ fun main(args: Array<String>) {
         var onlyDueNow = false
         var tsv = false
         var summary = false
+        var validateOnly = false
         var index = 2
         while (index < args.size) {
             when (args[index++]) {
@@ -97,14 +98,24 @@ fun main(args: Array<String>) {
                     require(!summary && !tsv) { usage }
                     summary = true
                 }
+                "--validar" -> {
+                    require(!validateOnly) { usage }
+                    validateOnly = true
+                }
                 else -> throw IllegalArgumentException(usage)
             }
         }
+        require(!validateOnly || (limitKm == null && !onlyOverdue && !onlyFuture &&
+            !onlyDueNow && !tsv && !summary)) { usage }
         val currentKm = args[0].toLongOrNull()
             ?: throw IllegalArgumentException("KM_ATUAL deve ser um inteiro de 64 bits")
         require(currentKm >= 0) { "Quilometragem negativa" }
         val input = if (args[1] == "-") System.`in` else File(args[1]).inputStream()
         val components = readComponents(input, currentKm)
+        if (validateOnly) {
+            println("""{"componentes":${components.size}}""")
+            return
+        }
         val services = forecast(currentKm, components).filter {
             (!onlyOverdue || it.remainingKm < 0) &&
                 (!onlyFuture || it.remainingKm > 0) &&
