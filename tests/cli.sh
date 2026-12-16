@@ -165,4 +165,11 @@ expect_error 'Uso:' 1200 "$fixture" --somente-no-limite --somente-futuros
 expect_error 'Uso:' 1200 "$fixture" --somente-vencidos --somente-no-limite
 expect_error 'Uso:' 1200 "$fixture" --somente-no-limite --somente-no-limite
 
-echo '52 cenários CLI OK'
+# Standard input preserves BOM handling, ordering, and diagnostics.
+java -jar "$jar" 0 "$tmp/utf8-valido.tsv" --tsv > "$tmp/esperado"
+java -jar "$jar" 0 - --tsv < "$tmp/utf8-valido.tsv" > "$tmp/saida"
+diff -u "$tmp/esperado" "$tmp/saida"
+expect_error 'O TSV deve estar codificado em UTF-8 válido' 0 - < "$tmp/utf8-invalido.tsv"
+expect_error 'Linha 4: Esperadas 3 colunas' 1200 - --resumo < "$tmp/coluna-ausente.tsv"
+
+echo '55 cenários CLI OK'
