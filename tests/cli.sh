@@ -32,6 +32,10 @@ expect_error() {
     grep -F "$expected" "$tmp/erro" >/dev/null
 }
 
+# A blank name is diagnosed at its physical line before any filtered output.
+printf 'componente\tultima_km\tintervalo_km\nFreio\t1000\t250\n\n \t1000\t200\n' > "$tmp/nome-vazio.tsv"
+expect_error 'Linha 4: componente não pode estar vazio' 1200 "$tmp/nome-vazio.tsv" --somente-vencidos --tsv
+
 expect_error 'Limite em km inválido' 1200 "$fixture" --ate-km -1
 expect_error 'Limite em km inválido' 1200 "$fixture" --ate-km 9223372036854775808
 expect_error 'Limite em km inválido' 1200 "$fixture" --ate-km abc
