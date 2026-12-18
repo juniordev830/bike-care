@@ -6,31 +6,34 @@ Ferramenta local em Kotlin para acompanhar quilometragem e manutenção de bicic
 
 ## Como o Bike Care funciona hoje
 
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
 ```mermaid
 flowchart TD
-    user["Uso local<br/>Terminal ou Kotlin"]
-    subgraph cli["Interface de terminal"]
-        input["Entrada e validação<br/>Main.kt · readComponents"]
-        forecast["Previsão de revisão<br/>Main.kt · forecast"]
-        report["Filtros e relatório<br/>Main.kt · main"]
-        input -->|componentes validados| forecast
-        forecast -->|prazos e saldos| report
+    subgraph MAPA["Fluxo do projeto"]
+        user("Uso local<br/>Terminal ou Kotlin")
+        subgraph cli["Interface de terminal"]
+            input("Entrada e validação<br/>Main.kt · readComponents")
+            forecast("Previsão de revisão<br/>Main.kt · forecast")
+            report("Filtros e relatório<br/>Main.kt · main")
+            input -->|"componentes validados"| forecast
+            forecast -->|"prazos e saldos"| report
+        end
+        subgraph lib["Biblioteca de domínio"]
+            api("Pedais e serviços<br/>BikeCare.kt · BikeCare")
+            state("Histórico e odômetro<br/>BikeCare.kt · BikeState")
+            query("Alertas e simulação<br/>BikeCare.kt · previewRide")
+            api -->|"retorna novo estado"| state
+            state -->|"base das consultas"| query
+        end
+        subgraph data["Dados locais"]
+            list("Lista de componentes<br/>examples/componentes.tsv")
+            snap("Snapshot de estado da biblioteca<br/>BikeCare.kt · toTsv / fromTsv")
+        end
+        user -->|"odômetro e TSV"| input
+        user -->|"chamadas Kotlin"| api
+        list -->|"exemplo de entrada"| input
+        state <-->|"exporta e restaura"| snap
     end
-    subgraph lib["Biblioteca de domínio"]
-        api["Pedais e serviços<br/>BikeCare.kt · BikeCare"]
-        state["Histórico e odômetro<br/>BikeCare.kt · BikeState"]
-        query["Alertas e simulação<br/>BikeCare.kt · previewRide"]
-        api -->|retorna novo estado| state
-        state -->|base das consultas| query
-    end
-    subgraph data["Dados locais"]
-        list["Lista de componentes<br/>examples/componentes.tsv"]
-        snap["Snapshot versionado<br/>BikeCare.kt · toTsv / fromTsv"]
-    end
-    user -->|odômetro e TSV| input
-    user -->|chamadas Kotlin| api
-    list -->|exemplo de entrada| input
-    state <-->|exporta e restaura| snap
 
     classDef entry fill:#E7EFFC,stroke:#54779D,color:#172B41,rx:8px,ry:8px
     classDef terminal fill:#DCEBFA,stroke:#54779D,color:#172B41,rx:8px,ry:8px
@@ -43,6 +46,7 @@ flowchart TD
     style cli fill:#F1F6FD,stroke:#54779D,color:#172B41,rx:12px,ry:12px
     style lib fill:#EFF8F2,stroke:#51846D,color:#183A2B,rx:12px,ry:12px
     style data fill:#FFF6ED,stroke:#A37549,color:#462E1B,rx:12px,ry:12px
+    style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642,rx:14,ry:14
 ```
 
 Há dois fluxos independentes. A [CLI](Main.kt) lê a quilometragem atual e a lista de componentes (por exemplo, [este TSV](examples/componentes.tsv)), calcula os prazos e imprime o resultado. A [biblioteca](BikeCare.kt) permite registrar pedais e serviços em um novo estado, consultar o histórico e exportar ou restaurar snapshots. O TSV de componentes da CLI não é o snapshot da biblioteca. Android, Compose e Room aparecem na [proposta de arquitetura](ARQUITETURA.md), não no código implementado.
