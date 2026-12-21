@@ -61,9 +61,10 @@ fun main(args: Array<String>) {
             check(runCatching { forecast(Long.MAX_VALUE, listOf(Component("x", Long.MAX_VALUE, 1))) }.isFailure)
             println("3 cenários OK"); return
         }
-        val usage = "Uso: java -jar app.jar KM_ATUAL (componentes.tsv|-) [--ate-km N] [--somente-vencidos|--somente-futuros|--somente-no-limite] [--tsv|--resumo|--validar]"
+        val usage = "Uso: java -jar app.jar KM_ATUAL (componentes.tsv|-) [--ate-km N] [--componente NOME] [--somente-vencidos|--somente-futuros|--somente-no-limite] [--tsv|--resumo|--validar]"
         require(args.size >= 2) { usage }
         var limitKm: Long? = null
+        var componentName: String? = null
         var onlyOverdue = false
         var onlyFuture = false
         var onlyDueNow = false
@@ -77,6 +78,11 @@ fun main(args: Array<String>) {
                     require(limitKm == null && index < args.size && !args[index].startsWith("--")) { usage }
                     limitKm = args[index++].toLongOrNull()?.takeIf { it >= 0 }
                         ?: throw IllegalArgumentException("Limite em km inválido: informe um inteiro não negativo")
+                }
+                "--componente" -> {
+                    require(componentName == null && index < args.size &&
+                        args[index].isNotBlank() && !args[index].startsWith("--")) { usage }
+                    componentName = args[index++].lowercase()
                 }
                 "--somente-vencidos" -> {
                     require(!onlyOverdue && !onlyFuture && !onlyDueNow) { usage }
@@ -105,7 +111,7 @@ fun main(args: Array<String>) {
                 else -> throw IllegalArgumentException(usage)
             }
         }
-        require(!validateOnly || (limitKm == null && !onlyOverdue && !onlyFuture &&
+        require(!validateOnly || (limitKm == null && componentName == null && !onlyOverdue && !onlyFuture &&
             !onlyDueNow && !tsv && !summary)) { usage }
         val currentKm = args[0].toLongOrNull()
             ?: throw IllegalArgumentException("KM_ATUAL deve ser um inteiro de 64 bits")
@@ -117,7 +123,8 @@ fun main(args: Array<String>) {
             return
         }
         val services = forecast(currentKm, components).filter {
-            (!onlyOverdue || it.remainingKm < 0) &&
+            (componentName == null || it.name.lowercase() == componentName) &&
+                (!onlyOverdue || it.remainingKm < 0) &&
                 (!onlyFuture || it.remainingKm > 0) &&
                 (!onlyDueNow || it.remainingKm == 0L) &&
                 (limitKm == null || it.remainingKm <= limitKm)

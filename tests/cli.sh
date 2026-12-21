@@ -179,4 +179,22 @@ grep -Fx '{"componentes":4}' "$tmp/saida" >/dev/null
 expect_error 'Linha 4: Esperadas 3 colunas' 1200 - --validar < "$tmp/coluna-ausente.tsv"
 expect_error 'Uso:' 1200 "$fixture" --validar --resumo
 expect_error 'Uso:' 1200 "$fixture" --validar --ate-km 0
-echo '60 cenários CLI OK'
+# Match one complete component name, preserving status filters and full input validation.
+fixture=$tmp/componente.tsv
+printf 'componente\tultima_km\tintervalo_km\nCâmbio traseiro\t1000\t250\nCâmbio dianteiro\t0\t1000\n' > "$fixture"
+cp "$fixture" "$tmp/componente-original.tsv"
+java -jar "$jar" 1200 "$fixture" --componente 'CÂMBIO TRASEIRO' --ate-km 50 > "$tmp/saida"
+printf 'Câmbio traseiro\tprevisto=1250 km\tsaldo=50 km\n' > "$tmp/esperado"
+diff -u "$tmp/esperado" "$tmp/saida"
+java -jar "$jar" 1200 - --componente 'Câmbio' --resumo < "$fixture" > "$tmp/saida"
+grep -Fx '{"total":0,"vencidos":0,"previstos_agora":0,"futuros":0}' "$tmp/saida" >/dev/null
+java -jar "$jar" 1200 "$fixture" --componente 'Câmbio traseiro' --somente-vencidos > "$tmp/saida"
+[[ ! -s "$tmp/saida" ]]
+expect_error 'Uso:' 1200 "$fixture" --componente
+expect_error 'Uso:' 1200 "$fixture" --componente '   '
+expect_error 'Uso:' 1200 "$fixture" --componente 'Câmbio' --componente 'Freio'
+expect_error 'Uso:' 1200 "$fixture" --componente 'Câmbio' --validar
+cmp "$fixture" "$tmp/componente-original.tsv"
+printf 'Outro\t100\n' >> "$fixture"
+expect_error 'Linha 4: Esperadas 3 colunas' 1200 "$fixture" --componente 'Câmbio traseiro'
+echo '68 cenários CLI OK'

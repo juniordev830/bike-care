@@ -81,6 +81,16 @@ java -jar app.jar 1200 examples/componentes.tsv --ate-km 50
 odômetro atual. Se nenhum componente corresponder, a saída fica vazia. O arquivo
 de entrada continua sendo validado por inteiro e não sofre alterações.
 
+Use `--componente NOME` para consultar uma peça pelo nome completo, sem
+distinguir maiúsculas de minúsculas. Acentos continuam significativos.
+O filtro combina com os de situação, `--ate-km`, `--tsv` ou `--resumo`.
+Todas as linhas do arquivo continuam sendo validadas. A opção não pode
+ser repetida nem usada junto de `--validar`.
+
+```sh
+java -jar app.jar 1200 examples/componentes.tsv --componente 'Corrente'
+```
+
 Use `--somente-vencidos` para priorizar revisões atrasadas: só aparecem
 componentes com saldo negativo. Ao contrário de `--ate-km 0`, o filtro não
 inclui uma revisão prevista para a quilometragem atual. Pode ser combinado com
