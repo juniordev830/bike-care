@@ -1,5 +1,7 @@
 """Build an independent, deterministic source-only Bike Care ZIP."""
 import argparse
+import os
+import stat
 from pathlib import Path
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
@@ -12,6 +14,7 @@ FILES = (
     "docs/SPEC-IDENTIDADE-TSV-COMPONENTES.md", "docs/SPEC-UNICODE-SNAPSHOT.md",
     "docs/SPEC-UTF8-TSV-COMPONENTES.md", "examples/componentes.tsv",
     "scripts/package_source.py", "scripts/verify_package.sh", "tests/cli.sh",
+    "tests/test_package.py",
 )
 
 
@@ -21,14 +24,23 @@ def build(output: Path) -> None:
         path = ROOT / name
         if not path.is_file() or path.resolve() != path:
             raise ValueError(f"expected a regular source file: {name}")
-        assets.append((name, path.read_bytes()))
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+        flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        with os.fdopen(os.open(path, flags), "rb") as source:
+            info = os.fstat(source.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError(f"expected a regular source file with one hard link: {name}")
+            assets.append((name, source.read()))
     output.parent.mkdir(parents=True, exist_ok=True)
-    with ZipFile(output, "x", compression=ZIP_STORED) as archive:
-        for name, content in assets:
-            member = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-            member.create_system = 3
-            member.external_attr = 0o100644 << 16
-            archive.writestr(member, content)
+    # The internal archive is private from creation, even with a permissive umask.
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(output, flags, 0o600), "wb") as target:
+        with ZipFile(target, "w", compression=ZIP_STORED) as archive:
+            for name, content in assets:
+                member = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                member.create_system = 3
+                member.external_attr = 0o100644 << 16
+                archive.writestr(member, content)
 
 
 def main() -> None:

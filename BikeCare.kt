@@ -319,9 +319,23 @@ object BikeCare {
         return values
     }
 
-    private fun find(state: BikeState, name: String): BikeComponent =
-        state.components.firstOrNull { componentKey(it.name) == componentKey(name.trim()) }
-            ?: throw IllegalArgumentException("Componente não encontrado: $name")
+    private fun find(state: BikeState, name: String): BikeComponent {
+        // Snapshots retain spelling, including surrounding spaces. Prefer their
+        // exact case-insensitive identity before the convenience trim fallback.
+        val key = componentKey(name)
+        state.components.firstOrNull { componentKey(it.name) == key }?.let { return it }
+        val trimmedKey = componentKey(name.trim())
+        if (trimmedKey != key) {
+            val match = state.components.firstOrNull { componentKey(it.name) == trimmedKey }
+            if (match != null) {
+                require(state.components.none {
+                    it !== match && componentKey(it.name.trim()) == trimmedKey
+                }) { "Nome de componente ambíguo; informe a grafia armazenada" }
+                return match
+            }
+        }
+        throw IllegalArgumentException("Componente não encontrado: $name")
+    }
 
     private fun checkDate(date: String) {
         require(Regex("\\d{4}-\\d{2}-\\d{2}").matches(date)) { "Data deve usar AAAA-MM-DD" }

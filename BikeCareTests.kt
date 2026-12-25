@@ -55,6 +55,34 @@ fun main() {
             assertEquals(listOf(0L, 0L), loaded.components.map { it.lastServiceKm })
             assertEquals(updated, BikeCare.fromTsv(BikeCare.toTsv(updated)))
         },
+        "snapshot component names with surrounding spaces keep their exact identity" to {
+            val snapshot = "BIKECARE\t1\nBIKE\ta\tBike\t100\n" +
+                "COMPONENT\tCorrente\t80\t0\t10\nCOMPONENT\t Corrente \t90\t0\t10\n"
+            val loaded = BikeCare.fromTsv(snapshot)
+            assertEquals(snapshot, BikeCare.toTsv(loaded))
+            val updated = BikeCare.recordService(loaded, "2026-11-08", " CORRENTE ")
+            assertEquals(" Corrente ", updated.services.single().component)
+            assertEquals(listOf(0L, 100L), updated.components.map { it.lastServiceKm })
+            assertEquals(listOf(0L, 0L), loaded.components.map { it.lastServiceKm })
+            assertEquals(updated, BikeCare.fromTsv(BikeCare.toTsv(updated)))
+            assertEquals(listOf("Corrente"), BikeCare.removeComponent(loaded, " Corrente ").components.map { it.name })
+            assertEquals(listOf(" Corrente "), BikeCare.removeComponent(loaded, "CORRENTE").components.map { it.name })
+            fails { BikeCare.removeComponent(updated, " CORRENTE ") }
+            // Unmatched padding must not silently select a different component.
+            fails { BikeCare.removeComponent(loaded, "  CORRENTE ") }
+            fails { BikeCare.recordService(loaded, "2026-11-08", "  CORRENTE ") }
+        },
+        "snapshot component with surrounding spaces remains addressable when no trimmed name exists" to {
+            val snapshot = "BIKECARE\t1\nBIKE\ta\tBike\t100\nCOMPONENT\t Pneu \t80\t0\t10\n"
+            val loaded = BikeCare.fromTsv(snapshot)
+            val updated = BikeCare.recordService(loaded, "2026-11-08", " PNEU ")
+            assertEquals(" Pneu ", updated.services.single().component)
+            assertEquals(100L, updated.components.single().lastServiceKm)
+            assertEquals(0, BikeCare.removeComponent(loaded, " PNEU ").components.size)
+            assertEquals(snapshot, BikeCare.toTsv(loaded))
+            // Preserve convenience lookup of ordinary names with padded input.
+            assertEquals("Corrente", BikeCare.recordService(sample(), "2026-11-08", " CORRENTE ").services.single().component)
+        },
         "service history does not prevent removing a distinct component" to {
             val bare = BikeCare.create("a", "Bike", 100)
             val withParts = BikeCare.addComponent(BikeCare.addComponent(bare, "Pino ı", 80), "Pino I", 90)
