@@ -266,7 +266,9 @@ object BikeCare {
         require(lines.firstOrNull() == "BIKECARE\t1") { "Versão TSV inválida" }
         require(lines.size >= 2) { "Bicicleta ausente" }
         val bike = parseRow(lines[1], "BIKE", 4)
-        var state = create(bike[1], bike[2], bike[3].toLong())
+        // The snapshot stores spelling exactly, unlike the convenience factory's
+        // trimming behavior. Public BikeState values are valid with surrounding spaces.
+        var state = BikeState(bike[1], bike[2], bike[3].toLong())
         val components = mutableListOf<BikeComponent>()
         val rides = mutableListOf<RideEntry>()
         val services = mutableListOf<ServiceEntry>()
@@ -332,7 +334,7 @@ object BikeCare {
 
     private fun checkText(value: String, label: String, max: Int) {
         require(value.isNotBlank() && value.trim().length <= max) { "$label inválido" }
-        require(value.none { it.code < 32 }) { "$label contém caracteres de controle" }
+        require(value.none { it.isISOControl() }) { "$label contém caracteres de controle" }
         // UTF-8 encoding would silently replace an isolated surrogate.
         var index = 0
         while (index < value.length) {

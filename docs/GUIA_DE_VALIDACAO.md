@@ -28,3 +28,30 @@ TSV não é armazenamento seguro nem sincronizado; próxima etapa: camada de per
 - [ ] Cenários de entrada, saída e erro estão documentados.
 - [ ] Nada de dados pessoais, credenciais ou arquivos gerados versionados.
 - [ ] PR separado antes de alterar a principal.
+
+## Medição de referência — 25/12/2026
+
+Linux, Kotlin 2.1.0, JDK Temurin 17.0.21.1. Cada execução iniciou uma JVM e
+processou o TSV fictício pela CLI com `--resumo`. Foram feitas quatro
+execuções por tamanho, descartando a primeira e usando a mediana das três
+restantes. O tempo inclui inicialização, leitura, validação, ordenação e
+saída JSON, não apenas o algoritmo.
+
+| Componentes | Bytes de entrada | Mediana (ms) |
+|---:|---:|---:|
+| 10 | 145 | 70,933 |
+| 1.000 | 14.817 | 77,660 |
+| 10.000 | 167.818 | 120,043 |
+
+A leitura é limitada a 1.000.000 de bytes, tanto para arquivo quanto para
+entrada padrão; a ordenação custa O(n log n) para n componentes. As
+medições são locais e não definem um SLA nem validam desempenho em Android.
+Os testes exercitam 999.999, 1.000.000 e 1.000.001 bytes, controles ISO,
+UTF-8 e recuperação exata de campos de snapshots válidos. Recomenda-se
+preservar o TSV original para recuperação se a validação rejeitar o arquivo.
+
+## Verificação do pacote fonte
+
+`bash scripts/verify_package.sh` cria duas cópias do ZIP, compara bytes,
+testa a integridade, extrai em diretório temporário e recompila/testa as
+duas interfaces. Não envia arquivos a nenhum serviço externo.

@@ -197,4 +197,26 @@ expect_error 'Uso:' 1200 "$fixture" --componente 'Câmbio' --validar
 cmp "$fixture" "$tmp/componente-original.tsv"
 printf 'Outro\t100\n' >> "$fixture"
 expect_error 'Linha 4: Esperadas 3 colunas' 1200 "$fixture" --componente 'Câmbio traseiro'
-echo '68 cenários CLI OK'
+# Reject terminal controls before displaying or exporting any component.
+for control in $'\x1b' $'\x7f' $'\xc2\x9b'; do
+    printf 'componente\tultima_km\tintervalo_km\nItem A\t0\t100\nItem%s31m\t0\t100\n' "$control" > "$tmp/control.tsv"
+    expect_error 'Linha 3: componente contém caracteres de controle' 0 "$tmp/control.tsv" --tsv
+done
+# Exact byte boundary for both file and stdin, including UTF-8 and newlines.
+python3 - "$tmp" <<'PYTEST'
+from pathlib import Path
+import sys
+directory = Path(sys.argv[1])
+base = "componente\tultima_km\tintervalo_km\nPeça\t0\t100\n".encode()
+for size in (999999, 1000000, 1000001):
+    (directory / f"size-{size}.tsv").write_bytes(base + b" " * (size - len(base)))
+PYTEST
+for size in 999999 1000000; do
+    java -jar "$jar" 0 "$tmp/size-$size.tsv" --validar > "$tmp/saida"
+    grep -Fx '{"componentes":1}' "$tmp/saida" >/dev/null
+    java -jar "$jar" 0 - --validar < "$tmp/size-$size.tsv" > "$tmp/saida"
+    grep -Fx '{"componentes":1}' "$tmp/saida" >/dev/null
+done
+expect_error "TSV de componentes excede 1 MB" 0 "$tmp/size-1000001.tsv" --validar
+expect_error "TSV de componentes excede 1 MB" 0 - --tsv < "$tmp/size-1000001.tsv"
+echo '77 cenários CLI OK'
