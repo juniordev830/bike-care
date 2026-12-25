@@ -1,23 +1,31 @@
 import java.io.File
 import java.io.InputStream
-import java.io.InputStreamReader
+import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 
 data class Component(val name: String, val lastKm: Long, val intervalKm: Long)
 data class Service(val name: String, val dueKm: Long, val remainingKm: Long)
+private const val MAX_COMPONENT_INPUT_BYTES = 1_000_000
+private fun validComponentName(name: String): Boolean =
+    name.isNotBlank() && name.none { it.isISOControl() }
+
 fun forecast(current: Long, components: List<Component>): List<Service> {
     require(current >= 0) { "Quilometragem negativa" }
     require(components.map { it.name.lowercase() }.distinct().size == components.size) { "Componente repetido" }
     return components.map {
-        require(it.name.isNotBlank() && it.lastKm in 0..current && it.intervalKm > 0) { "Componente ou intervalo inválido" }
+        require(validComponentName(it.name) && it.lastKm in 0..current && it.intervalKm > 0) { "Componente ou intervalo inválido" }
         val due = Math.addExact(it.lastKm, it.intervalKm)
         Service(it.name, due, due - current)
     }.sortedWith(compareBy<Service> { it.remainingKm }.thenBy { it.name })
 }
 
 private fun readComponents(input: InputStream, currentKm: Long): List<Component> =
-    InputStreamReader(input, Charsets.UTF_8.newDecoder()).buffered().use { reader ->
-        val rows = reader.lineSequence().mapIndexed { index, line ->
+    input.use { source ->
+        // Read at most one byte beyond the limit, even for standard input.
+        val bytes = source.readNBytes(MAX_COMPONENT_INPUT_BYTES + 1)
+        require(bytes.size <= MAX_COMPONENT_INPUT_BYTES) { "TSV de componentes excede 1 MB" }
+        val contents = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+        val rows = contents.lineSequence().mapIndexed { index, line ->
             IndexedValue(index + 1, if (index == 0) line.removePrefix("\uFEFF") else line)
         }.filter { it.value.isNotBlank() }.iterator()
         require(rows.hasNext() && rows.next().value == "componente\tultima_km\tintervalo_km") {
@@ -28,6 +36,7 @@ private fun readComponents(input: InputStream, currentKm: Long): List<Component>
             val cells = row.split('\t')
             require(cells.size == 3) { "Linha $line: Esperadas 3 colunas" }
             require(cells[0].isNotBlank()) { "Linha $line: componente não pode estar vazio" }
+            require(validComponentName(cells[0])) { "Linha $line: componente contém caracteres de controle" }
             val lastKm = cells[1].toLongOrNull()
                 ?: throw IllegalArgumentException("Linha $line: ultima_km deve ser um inteiro de 64 bits")
             val intervalKm = cells[2].toLongOrNull()

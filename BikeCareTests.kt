@@ -340,6 +340,20 @@ fun main() {
             fails { BikeCare.fromTsv(corrupted) }
             assertEquals("2026-11-01", bike.rides.last().date)
         },
+        "snapshot preserves valid surrounding spaces in public state fields" to {
+            val bike = BikeState(" id ", " Bike ", 100)
+            assertEquals(bike, BikeCare.fromTsv(BikeCare.toTsv(bike)))
+            val input = "BIKECARE\t1\nBIKE\t id \t Bike \t100\n"
+            assertEquals(input, BikeCare.toTsv(BikeCare.fromTsv(input)))
+        },
+        "domain and snapshot reject ISO control characters" to {
+            for (control in listOf('\u001b', '\u007f', '\u009b')) {
+                val name = "Item${control}31m"
+                fails { BikeCare.create("id", name, 0) }
+                fails { BikeCare.addComponent(BikeCare.create("id", "Bike", 0), name, 100) }
+                fails { BikeCare.fromTsv("BIKECARE\t1\nBIKE\tid\t$name\t0\n") }
+            }
+        },
         "summary is readable" to {
             val text = BikeCare.summary(sample())
             check(text.contains("MTB Aro 29"))

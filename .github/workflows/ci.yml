@@ -22,3 +22,5 @@ jobs:
           java -jar app.jar --self-test
           bash tests/cli.sh app.jar
           java -jar bike-tests.jar
+      - name: Verificar pacote fonte independente
+        run: bash scripts/verify_package.sh /tmp/kotlin-tools/kotlinc/bin/kotlinc

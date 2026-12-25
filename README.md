@@ -12,7 +12,7 @@ flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         user("Uso local<br/>Terminal ou Kotlin")
         subgraph cli["Interface de terminal"]
-            input("Entrada e validação<br/>Main.kt · readComponents")
+            input("Entrada limitada e validação UTF-8<br/>Main.kt · readComponents")
             forecast("Previsão de revisão<br/>Main.kt · forecast")
             report("Filtros e relatório<br/>Main.kt · main")
             input -->|"componentes validados"| forecast
@@ -132,8 +132,12 @@ O relatório prefixa um apóstrofo em nomes que podem ser interpretados como
 fórmulas ou como campos entre aspas. A saída sem `--tsv` mantém o nome original.
 Ao importar dados de terceiros, selecione o tipo texto na coluna `componente`.
 
-Salve o TSV em UTF-8 (com ou sem BOM). A CLI rejeita codificação inválida
-sem alterar o arquivo nem mostrar um relatório parcial.
+Salve o TSV em UTF-8 (com ou sem BOM). A CLI limita arquivo e entrada
+padrão a 1.000.000 de bytes, incluindo o cabeçalho, BOM e quebras de linha.
+O tamanho é verificado antes da decodificação; dados excedentes ou UTF-8
+inválido são recusados sem alterar o arquivo nem mostrar um relatório
+parcial. Nomes contendo caracteres de controle ISO, inclusive escapes de
+terminal, são recusados.
 
 Se o TSV tiver colunas ausentes ou números inválidos, o erro indica a linha
 física do arquivo, contando as linhas em branco. Nomes de componente vazios ou
@@ -202,7 +206,7 @@ evita que o snapshot restaure alertas com uma referência anterior ao histórico
 
 A biblioteca usa a mesma regra do TSV para identificar componentes ao cadastrar, buscar e associar serviços: converte os nomes para minúsculas sem depender do idioma do sistema. A grafia original fica no histórico; caracteres que continuam distintos após a conversão, como `i` e `ı`, não compartilham serviços.
 
-Os status de previsão são `OVERDUE` (vencido), `DUE_SOON` (próximo) e `OK`. A simulação de um pedal não modifica o odômetro. Os snapshots TSV são versionados e validados na importação. A biblioteca recusa caracteres Unicode incompletos para evitar substituição silenciosa ao gravar em UTF-8.
+Os status de previsão são `OVERDUE` (vencido), `DUE_SOON` (próximo) e `OK`. A simulação de um pedal não modifica o odômetro. Os snapshots TSV são versionados e validados na importação. A biblioteca recusa controles ISO e caracteres Unicode incompletos para evitar conteúdo de controle ou substituição silenciosa ao gravar em UTF-8. A fábrica `create` remove espaços externos de ID e nome; a importação de snapshots preserva exatamente os campos válidos armazenados, inclusive em estados construídos diretamente.
 
 ## Testes
 
@@ -214,7 +218,28 @@ kotlinc BikeCare.kt BikeCareTests.kt -include-runtime -d bike-tests.jar
 java -jar bike-tests.jar
 ```
 
-O GitHub Actions compila e executa a interface original e a suíte da biblioteca. Os testes incluem validações, overflow, imutabilidade, histórico, manutenção, simulação e persistência.
+O GitHub Actions compila e executa a interface original e a suíte da biblioteca, e verifica novamente em pacote fonte extraído. A suíte da CLI usa também Python 3 para criar dados sintéticos nos limites de tamanho. Os testes incluem validações, overflow, imutabilidade, histórico, manutenção, simulação e persistência.
+
+## Pacote fonte local — 0.1.0
+
+Na raiz, use Python 3 para gerar duas cópias idênticas do pacote e executar
+as suítes após extração isolada (requer Bash, JDK 17+, Kotlin 2.1.0,
+`cmp`, `sha256sum` e Python 3):
+
+```sh
+python3 scripts/package_source.py
+bash scripts/verify_package.sh
+```
+
+O ZIP contém apenas os fontes, exemplos fictícios, documentação e testes;
+não há JAR, runtime embutido ou dados pessoais. Não sobrescreve um ZIP
+existente. Consulte [o histórico](CHANGELOG.md). Para reverter, abra o
+commit anterior em um checkout separado e recompile; mantenha os snapshots
+originais. Nenhuma migração é necessária para os snapshots válidos.
+
+O repositório ainda não declara licença autoral. A preparação deste pacote
+é para validação técnica privada e não concede direitos de redistribuição
+comercial.
 
 ## Limitações
 
