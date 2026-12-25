@@ -1,0 +1,58 @@
+"""Regression tests for private, deterministic source bundles."""
+import importlib.util
+import os
+from pathlib import Path
+import stat
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("package_source", ROOT / "scripts/package_source.py")
+package_source = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(package_source)
+
+
+@unittest.skipUnless(os.name == "posix", "POSIX permissions and links")
+class PackageTest(unittest.TestCase):
+    def test_new_archive_is_private_and_existing_destinations_are_preserved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            output = folder / "source.zip"
+            previous_umask = os.umask(0o022)
+            try:
+                package_source.build(output)
+            finally:
+                os.umask(previous_umask)
+            self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
+            before = output.read_bytes()
+            alias = folder / "alias.zip"
+            alias.symlink_to(output)
+            for destination in (output, alias):
+                with self.assertRaises(FileExistsError):
+                    package_source.build(destination)
+            self.assertTrue(alias.is_symlink())
+            self.assertEqual(output.read_bytes(), before)
+
+    def test_linked_source_is_refused_without_modifying_synthetic_origin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            checkout = folder / "checkout"
+            checkout.mkdir()
+            origin = folder / "fixture.txt"
+            origin.write_bytes(b"synthetic private fixture outside the source tree")
+            member = checkout / "README.md"
+            output = folder / "source.zip"
+            for create_link in (lambda: member.symlink_to(origin), lambda: os.link(origin, member)):
+                create_link()
+                with patch.object(package_source, "ROOT", checkout), patch.object(package_source, "FILES", ("README.md",)):
+                    with self.assertRaises(ValueError):
+                        package_source.build(output)
+                self.assertFalse(output.exists())
+                self.assertEqual(origin.read_bytes(), b"synthetic private fixture outside the source tree")
+                member.unlink()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## Não publicado
+
+- Busca exata de componentes em snapshots com espaços externos antes do
+  ajuste por conveniência; recusa ajustes ambíguos.
+- Pacote fonte privado com criação exclusiva, recusa de links físicos e
+  teste de reconstrução pela extração.
+
 ## 0.1.0 — núcleo local
 
 - Limita a leitura do cadastro de componentes a 1.000.000 de bytes, tanto

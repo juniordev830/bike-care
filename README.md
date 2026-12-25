@@ -19,7 +19,7 @@ flowchart TD
             forecast -->|"prazos e saldos"| report
         end
         subgraph lib["Biblioteca de domínio"]
-            api("Pedais e serviços<br/>BikeCare.kt · BikeCare")
+            api("Pedais, serviços e busca por identidade<br/>BikeCare.kt · BikeCare")
             state("Histórico e odômetro<br/>BikeCare.kt · BikeState")
             query("Alertas e simulação<br/>BikeCare.kt · previewRide")
             api -->|"retorna novo estado"| state
@@ -204,7 +204,7 @@ Se o histórico contém uma manutenção do componente, seu odômetro não pode
 ser maior que a quilometragem de última manutenção usada na previsão. Isso
 evita que o snapshot restaure alertas com uma referência anterior ao histórico.
 
-A biblioteca usa a mesma regra do TSV para identificar componentes ao cadastrar, buscar e associar serviços: converte os nomes para minúsculas sem depender do idioma do sistema. A grafia original fica no histórico; caracteres que continuam distintos após a conversão, como `i` e `ı`, não compartilham serviços.
+A biblioteca usa a mesma regra do TSV para identificar componentes ao cadastrar, buscar e associar serviços: converte os nomes para minúsculas sem depender do idioma do sistema. A grafia original fica no histórico; caracteres que continuam distintos após a conversão, como `i` e `ı`, não compartilham serviços. Snapshots também conservam espaços externos nos nomes. Ao registrar serviços ou remover componentes, a busca prioriza a grafia armazenada (sem distinguir maiúsculas e minúsculas). Se não houver correspondência, a conveniência de remover os espaços externos da consulta continua disponível para nomes comuns, mas uma correspondência ambígua é recusada. Assim, `" Corrente "` e `"Corrente"` em um snapshot válido não se confundem.
 
 Os status de previsão são `OVERDUE` (vencido), `DUE_SOON` (próximo) e `OK`. A simulação de um pedal não modifica o odômetro. Os snapshots TSV são versionados e validados na importação. A biblioteca recusa controles ISO e caracteres Unicode incompletos para evitar conteúdo de controle ou substituição silenciosa ao gravar em UTF-8. A fábrica `create` remove espaços externos de ID e nome; a importação de snapshots preserva exatamente os campos válidos armazenados, inclusive em estados construídos diretamente.
 
@@ -232,8 +232,11 @@ bash scripts/verify_package.sh
 ```
 
 O ZIP contém apenas os fontes, exemplos fictícios, documentação e testes;
-não há JAR, runtime embutido ou dados pessoais. Não sobrescreve um ZIP
-existente. Consulte [o histórico](CHANGELOG.md). Para reverter, abra o
+não há JAR, runtime embutido ou dados pessoais. A criação é exclusiva (modo
+0600 ou mais restrito em POSIX) e fontes com links simbólicos ou múltiplos
+links físicos são recusadas. O verificador reconstrói o ZIP extraído e compara
+os bytes, além de repetir os testes. Use checkout e diretório de saída
+confiáveis; a proteção por ACL no Windows depende do ambiente. Consulte [o histórico](CHANGELOG.md). Para reverter, abra o
 commit anterior em um checkout separado e recompile; mantenha os snapshots
 originais. Nenhuma migração é necessária para os snapshots válidos.
 

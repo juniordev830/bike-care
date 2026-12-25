@@ -16,7 +16,7 @@ Os exemplos devem usar entradas fictícias. Registrar explicitamente o que foi d
 
 ## Regressão prioritária
 
-Testar intervalos por quilometragem, manutenção retroativa, prévia de pedal sem mutação, importação TSV adulterada e totais por mês.
+Testar intervalos por quilometragem, manutenção retroativa, prévia de pedal sem mutação, importação TSV adulterada e totais por mês. Verificar a busca de componentes com espaços externos em snapshots importados: deve selecionar a grafia armazenada, recusar ajuste de espaços ambíguo e preservar a consulta de nomes comuns.
 
 ## Próximos limites a resolver
 
@@ -53,5 +53,10 @@ preservar o TSV original para recuperação se a validação rejeitar o arquivo.
 ## Verificação do pacote fonte
 
 `bash scripts/verify_package.sh` cria duas cópias do ZIP, compara bytes,
-testa a integridade, extrai em diretório temporário e recompila/testa as
-duas interfaces. Não envia arquivos a nenhum serviço externo.
+testa a integridade, extrai em diretório temporário, reconstrói o mesmo ZIP e
+recompila/testa as duas interfaces. `python3 tests/test_package.py` confirma
+criação exclusiva com permissões POSIX privadas e recusa de fontes com links
+físicos ou simbólicos usando somente conteúdo fictício; o verificador repete
+esses testes no pacote extraído. As checagens não isolam caminhos hostis ou
+alterações concorrentes. As ACLs do Windows dependem do ambiente. Não envia
+arquivos a nenhum serviço externo.
