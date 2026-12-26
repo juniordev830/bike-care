@@ -2,6 +2,9 @@
 
 ## Não publicado
 
+- Empacotamento limita cada fonte a 2 MiB e tenta limpar apenas a saída
+  parcial criada por uma geração que falhou.
+
 - Biblioteca: estatísticas do histórico por intervalo de datas inclusivo,
   sem expor notas ou nomes de componentes.
 - Busca de componentes valida controles e Unicode antes de ajustar espaços;
