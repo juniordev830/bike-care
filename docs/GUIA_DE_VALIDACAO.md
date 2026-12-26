@@ -66,3 +66,8 @@ físicos ou simbólicos usando somente conteúdo fictício; o verificador repete
 esses testes no pacote extraído. As checagens não isolam caminhos hostis ou
 alterações concorrentes. As ACLs do Windows dependem do ambiente. Não envia
 arquivos a nenhum serviço externo.
+
+No empacotamento, confira a recusa de fontes acima de 2 MiB, inclusive
+quando o tamanho inicial está desatualizado. Falhas simuladas de escrita
+devem limpar a saída parcial, preservando um destino preexistente ou
+substituído detectável. Use apenas diretórios privados e confiáveis.

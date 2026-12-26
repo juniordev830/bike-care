@@ -244,7 +244,11 @@ bash scripts/verify_package.sh
 O ZIP contém apenas os fontes, exemplos fictícios, documentação e testes;
 não há JAR, runtime embutido ou dados pessoais. A criação é exclusiva (modo
 0600 ou mais restrito em POSIX) e fontes com links simbólicos ou múltiplos
-links físicos são recusadas. O verificador reconstrói o ZIP extraído e compara
+links físicos são recusadas. Cada arquivo fonte é limitado a 2 MiB, tanto
+pelo tamanho inicial quanto pelos bytes efetivamente lidos. Uma falha de
+geração tenta remover somente o ZIP parcial criado nesta execução, sem
+remover um destino preexistente ou substituído detectável. A limpeza não
+é atômica contra edições externas; preserve diretórios confiáveis. O verificador reconstrói o ZIP extraído e compara
 os bytes, além de repetir os testes. Use checkout e diretório de saída
 confiáveis; a proteção por ACL no Windows depende do ambiente. Consulte [o histórico](CHANGELOG.md). Para reverter, abra o
 commit anterior em um checkout separado e recompile; mantenha os snapshots

@@ -53,6 +53,60 @@ class PackageTest(unittest.TestCase):
                 self.assertEqual(origin.read_bytes(), b"synthetic private fixture outside the source tree")
                 member.unlink()
 
+    def test_large_source_is_refused_before_output_creation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            source = folder / "README.md"
+            output = folder / "source.zip"
+            limit = 2 * 1024 * 1024
+            source.write_bytes(b"x" * limit)
+            with patch.object(package_source, "ROOT", folder), patch.object(package_source, "FILES", ("README.md",)):
+                package_source.build(output)
+                self.assertTrue(output.is_file())
+                output.unlink()
+                source.write_bytes(b"x" * (limit + 1))
+                with self.assertRaises(ValueError):
+                    package_source.build(output)
+            self.assertFalse(output.exists())
+            self.assertEqual(source.stat().st_size, limit + 1)
+
+    def test_failed_archive_write_removes_only_new_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            output = folder / "source.zip"
+            with patch.object(package_source.ZipFile, "writestr", side_effect=OSError("synthetic write failure")):
+                with self.assertRaises(OSError):
+                    package_source.build(output)
+            self.assertFalse(output.exists())
+
+    def test_source_read_is_bounded_when_initial_size_is_stale(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            source = folder / "README.md"
+            output = folder / "source.zip"
+            source.write_bytes(b"x" * (2 * 1024 * 1024 + 1))
+            fake = SimpleNamespace(st_mode=stat.S_IFREG, st_nlink=1, st_size=1)
+            with patch.object(package_source, "ROOT", folder), patch.object(package_source, "FILES", ("README.md",)), patch.object(package_source.os, "fstat", return_value=fake):
+                with self.assertRaises(ValueError):
+                    package_source.build(output)
+            self.assertFalse(output.exists())
+
+    def test_failed_archive_write_preserves_replacement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            output = folder / "source.zip"
+
+            def replace_and_fail(*args, **kwargs):
+                output.unlink()
+                output.write_bytes(b"independent fixture")
+                raise OSError("synthetic write failure")
+
+            with patch.object(package_source.ZipFile, "writestr", side_effect=replace_and_fail):
+                with self.assertRaises(OSError):
+                    package_source.build(output)
+            self.assertEqual(output.read_bytes(), b"independent fixture")
+
 
 if __name__ == "__main__":
     unittest.main()
