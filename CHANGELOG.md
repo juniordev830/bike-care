@@ -2,6 +2,9 @@
 
 ## Não publicado
 
+- A CLI recusa arquivos de entrada não regulares e links simbólicos finais
+  antes de abrir; erros de leitura não expõem caminhos.
+
 - Busca exata de componentes em snapshots com espaços externos antes do
   ajuste por conveniência; recusa ajustes ambíguos.
 - Pacote fonte privado com criação exclusiva, recusa de links físicos e

@@ -12,7 +12,7 @@ flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         user("Uso local<br/>Terminal ou Kotlin")
         subgraph cli["Interface de terminal"]
-            input("Entrada limitada e validação UTF-8<br/>Main.kt · readComponents")
+            input("Arquivo regular, limite e UTF-8<br/>Main.kt · readComponents")
             forecast("Previsão de revisão<br/>Main.kt · forecast")
             report("Filtros e relatório<br/>Main.kt · main")
             input -->|"componentes validados"| forecast
@@ -136,7 +136,12 @@ Salve o TSV em UTF-8 (com ou sem BOM). A CLI limita arquivo e entrada
 padrão a 1.000.000 de bytes, incluindo o cabeçalho, BOM e quebras de linha.
 O tamanho é verificado antes da decodificação; dados excedentes ou UTF-8
 inválido são recusados sem alterar o arquivo nem mostrar um relatório
-parcial. Nomes contendo caracteres de controle ISO, inclusive escapes de
+parcial. Caminhos de arquivos devem indicar arquivos regulares existentes,
+sem link simbólico final; diretórios e FIFOs são recusados antes da abertura.
+Erros de acesso ou leitura não reproduzem o caminho informado. Use diretórios
+confiáveis: a verificação do tipo não é atômica com a abertura e não impede
+trocas concorrentes do caminho. A leitura de stdin explícita continua disponível.
+Nomes contendo caracteres de controle ISO, inclusive escapes de
 terminal, são recusados.
 
 Se o TSV tiver colunas ausentes ou números inválidos, o erro indica a linha
