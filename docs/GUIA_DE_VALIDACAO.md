@@ -47,7 +47,9 @@ A leitura é limitada a 1.000.000 de bytes, tanto para arquivo quanto para
 entrada padrão; a ordenação custa O(n log n) para n componentes. As
 medições são locais e não definem um SLA nem validam desempenho em Android.
 Os testes exercitam 999.999, 1.000.000 e 1.000.001 bytes, controles ISO,
-UTF-8 e recuperação exata de campos de snapshots válidos. Recomenda-se
+UTF-8, arquivos inexistentes, diretórios, links finais e FIFO em POSIX,
+e recuperação exata de campos de snapshots válidos. A verificação do tipo
+não é atômica com a abertura; caminhos ancestrais devem ser confiáveis. Recomenda-se
 preservar o TSV original para recuperação se a validação rejeitar o arquivo.
 
 ## Verificação do pacote fonte

@@ -219,4 +219,34 @@ for size in 999999 1000000; do
 done
 expect_error "TSV de componentes excede 1 MB" 0 "$tmp/size-1000001.tsv" --validar
 expect_error "TSV de componentes excede 1 MB" 0 - --tsv < "$tmp/size-1000001.tsv"
-echo '77 cenários CLI OK'
+# Verify path rejection without opening a special file or leaking its name.
+python3 - "$jar" "$tmp" <<'PYTEST'
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+jar, directory = sys.argv[1:]
+root = Path(directory)
+regular = root / "original.tsv"
+regular.write_text("componente\tultima_km\tintervalo_km\nFictício\t0\t100\n", encoding="utf-8")
+original = regular.read_bytes()
+paths = [root / "private-missing.tsv", root / "private-directory"]
+paths[1].mkdir()
+if os.name == "posix":
+    alias = root / "private-link.tsv"
+    alias.symlink_to(regular)
+    paths.append(alias)
+    fifo = root / "private-pipe.tsv"
+    os.mkfifo(fifo)
+    paths.append(fifo)
+for path in paths:
+    for mode in ("--validar", "--resumo", "--tsv"):
+        result = subprocess.run(["java", "-jar", jar, "0", str(path), mode],
+                                capture_output=True, text=True, timeout=5)
+        assert result.returncode == 2 and not result.stdout, result
+        assert "arquivo regular" in result.stderr, result
+        assert str(root) not in result.stderr and path.name not in result.stderr, result
+        assert regular.read_bytes() == original
+PYTEST
+echo '77 cenários CLI + verificações de caminhos OK'

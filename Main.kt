@@ -1,7 +1,11 @@
-import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
+import java.nio.file.Files
+import java.nio.file.InvalidPathException
+import java.nio.file.LinkOption
+import java.nio.file.Path
 
 data class Component(val name: String, val lastKm: Long, val intervalKm: Long)
 data class Service(val name: String, val dueKm: Long, val remainingKm: Long)
@@ -17,6 +21,16 @@ fun forecast(current: Long, components: List<Component>): List<Service> {
         val due = Math.addExact(it.lastKm, it.intervalKm)
         Service(it.name, due, due - current)
     }.sortedWith(compareBy<Service> { it.remainingKm }.thenBy { it.name })
+}
+
+private fun openComponentFile(name: String): InputStream {
+    val path = Path.of(name)
+    require(Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+        "O TSV deve ser um arquivo regular existente, sem link simbólico"
+    }
+    // The type check avoids blocking on existing FIFO/device paths. It is
+    // not atomic with the open: callers must use a trusted directory.
+    return Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)
 }
 
 private fun readComponents(input: InputStream, currentKm: Long): List<Component> =
@@ -125,7 +139,7 @@ fun main(args: Array<String>) {
         val currentKm = args[0].toLongOrNull()
             ?: throw IllegalArgumentException("KM_ATUAL deve ser um inteiro de 64 bits")
         require(currentKm >= 0) { "Quilometragem negativa" }
-        val input = if (args[1] == "-") System.`in` else File(args[1]).inputStream()
+        val input = if (args[1] == "-") System.`in` else openComponentFile(args[1])
         val components = readComponents(input, currentKm)
         if (validateOnly) {
             println("""{"componentes":${components.size}}""")
@@ -155,6 +169,15 @@ fun main(args: Array<String>) {
         }
     } catch (_: CharacterCodingException) {
         System.err.println("Erro: O TSV deve estar codificado em UTF-8 válido")
+        kotlin.system.exitProcess(2)
+    } catch (_: IOException) {
+        System.err.println("Erro: Não foi possível ler o TSV")
+        kotlin.system.exitProcess(2)
+    } catch (_: InvalidPathException) {
+        System.err.println("Erro: Caminho do TSV inválido")
+        kotlin.system.exitProcess(2)
+    } catch (_: SecurityException) {
+        System.err.println("Erro: Não foi possível acessar o TSV")
         kotlin.system.exitProcess(2)
     } catch (e: Exception) { System.err.println("Erro: ${e.message}"); kotlin.system.exitProcess(2) }
 }
