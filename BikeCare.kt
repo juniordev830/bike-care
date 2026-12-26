@@ -32,6 +32,15 @@ data class BikeStats(
     val overdueCount: Int
 )
 
+/** Historical aggregate, without component names, notes or initial odometer. */
+data class BikeHistoryStats(
+    val rideCount: Int,
+    val riddenKm: Long,
+    val longestRideKm: Long,
+    val averageRideKm: Double,
+    val serviceCount: Int
+)
+
 object BikeCare {
     private const val MAX_SNAPSHOT_BYTES = 1_000_000
 
@@ -210,6 +219,31 @@ object BikeCare {
         return totals
     }
 
+    /** Aggregate recorded events within inclusive civil dates; never modifies state. */
+    fun historyStats(state: BikeState, from: String, through: String): BikeHistoryStats {
+        checkDate(from)
+        checkDate(through)
+        require(from <= through) { "Período inicial posterior ao final" }
+        validate(state)
+        var rideCount = 0
+        var distance = 0L
+        var longest = 0L
+        for (ride in state.rides) {
+            if (ride.date < from) continue
+            if (ride.date > through) break // validate enforces chronological ride order
+            rideCount++
+            distance = Math.addExact(distance, ride.distanceKm)
+            longest = maxOf(longest, ride.distanceKm)
+        }
+        // Services in legacy snapshots are not guaranteed to be ordered by date.
+        val serviceCount = state.services.count { it.date >= from && it.date <= through }
+        return BikeHistoryStats(
+            rideCount, distance, longest,
+            if (rideCount == 0) 0.0 else distance.toDouble() / rideCount,
+            serviceCount
+        )
+    }
+
     fun stats(state: BikeState): BikeStats {
         validate(state)
         val distance = state.rides.fold(0L) { total, ride -> Math.addExact(total, ride.distanceKm) }
@@ -320,6 +354,9 @@ object BikeCare {
     }
 
     private fun find(state: BikeState, name: String): BikeComponent {
+        // Validate raw input before convenience trimming; a control character
+        // must not disappear and accidentally select another component.
+        checkText(name, "Componente", 100)
         // Snapshots retain spelling, including surrounding spaces. Prefer their
         // exact case-insensitive identity before the convenience trim fallback.
         val key = componentKey(name)
@@ -334,7 +371,7 @@ object BikeCare {
                 return match
             }
         }
-        throw IllegalArgumentException("Componente não encontrado: $name")
+        throw IllegalArgumentException("Componente não encontrado")
     }
 
     private fun checkDate(date: String) {

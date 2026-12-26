@@ -83,6 +83,22 @@ fun main() {
             // Preserve convenience lookup of ordinary names with padded input.
             assertEquals("Corrente", BikeCare.recordService(sample(), "2026-11-08", " CORRENTE ").services.single().component)
         },
+        "invalid component lookup never selects a component or exposes supplied text" to {
+            val bike = sample()
+            val snapshot = BikeCare.toTsv(bike)
+            for (invalid in listOf("\tCorrente", "Corrente\n", "\u001bCorrente", "Corrente\u007f", "Corrente\uD83D")) {
+                val serviceError = runCatching {
+                    BikeCare.recordService(bike, "2026-11-08", invalid)
+                }.exceptionOrNull()
+                check(serviceError is IllegalArgumentException && !(serviceError.message ?: "").contains(invalid))
+                val removeError = runCatching { BikeCare.removeComponent(bike, invalid) }.exceptionOrNull()
+                check(removeError is IllegalArgumentException && !(removeError.message ?: "").contains(invalid))
+            }
+            val unknown = "componente fictício reservado"
+            val error = runCatching { BikeCare.removeComponent(bike, unknown) }.exceptionOrNull()
+            check(error is IllegalArgumentException && !(error.message ?: "").contains(unknown))
+            assertEquals(snapshot, BikeCare.toTsv(bike))
+        },
         "service history does not prevent removing a distinct component" to {
             val bare = BikeCare.create("a", "Bike", 100)
             val withParts = BikeCare.addComponent(BikeCare.addComponent(bare, "Pino ı", 80), "Pino I", 90)
@@ -214,6 +230,33 @@ fun main() {
             assertEquals(100L, stats.longestRideKm)
             assertEquals(75.0, stats.averageRideKm)
             assertEquals(1, stats.serviceCount)
+        },
+        "history statistics include only recorded events within both inclusive dates" to {
+            var bike = BikeCare.recordRide(sample(), "2026-12-30", 40)
+            bike = BikeCare.recordService(bike, "2026-12-30", "Corrente")
+            bike = BikeCare.recordRide(bike, "2026-12-31", 60)
+            bike = BikeCare.recordService(bike, "2026-12-31", "Freios", "nota fictícia")
+            bike = BikeCare.recordRide(bike, "2027-01-01", 20)
+            bike = BikeCare.recordService(bike, "2027-01-01", "Corrente")
+            bike = BikeCare.recordRide(bike, "2027-01-02", 30)
+            val original = BikeCare.toTsv(bike)
+            val restored = BikeCare.fromTsv(original)
+            val report = BikeCare.historyStats(restored, "2026-12-31", "2027-01-01")
+            assertEquals(BikeHistoryStats(2, 80L, 60L, 40.0, 2), report)
+            assertEquals(BikeHistoryStats(1, 20L, 20L, 20.0, 1),
+                BikeCare.historyStats(restored, "2027-01-01", "2027-01-01"))
+            assertEquals(BikeHistoryStats(0, 0L, 0L, 0.0, 0),
+                BikeCare.historyStats(restored, "2027-01-03", "2027-01-31"))
+            assertEquals(original, BikeCare.toTsv(restored))
+        },
+        "history statistics permit service-only days and reject invalid date ranges" to {
+            val bike = BikeCare.recordService(sample(), "2028-02-29", "Corrente")
+            assertEquals(BikeHistoryStats(0, 0L, 0L, 0.0, 1),
+                BikeCare.historyStats(bike, "2028-02-29", "2028-02-29"))
+            fails { BikeCare.historyStats(bike, "2028-03-01", "2028-02-29") }
+            fails { BikeCare.historyStats(bike, "2027-02-29", "2028-02-29") }
+            fails { BikeCare.historyStats(bike, "2028-02-29", "2028-02-30") }
+            fails { BikeCare.historyStats(bike.copy(odometerKm = -1), "2028-02-29", "2028-02-29") }
         },
         "empty statistics" to {
             val stats = BikeCare.stats(BikeCare.create("x", "Bike", 0))
