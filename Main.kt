@@ -11,7 +11,10 @@ data class Component(val name: String, val lastKm: Long, val intervalKm: Long)
 data class Service(val name: String, val dueKm: Long, val remainingKm: Long)
 private const val MAX_COMPONENT_INPUT_BYTES = 1_000_000
 private fun validComponentName(name: String): Boolean =
-    name.isNotBlank() && name.none { it.isISOControl() }
+    name.isNotBlank() && name.none {
+        it.isISOControl() || it == '\u061C' || it in '\u200E'..'\u200F' ||
+            it in '\u2028'..'\u202E' || it in '\u2066'..'\u2069'
+    }
 
 fun forecast(current: Long, components: List<Component>): List<Service> {
     require(current >= 0) { "Quilometragem negativa" }
@@ -104,7 +107,7 @@ fun main(args: Array<String>) {
                 }
                 "--componente" -> {
                     require(componentName == null && index < args.size &&
-                        args[index].isNotBlank() && !args[index].startsWith("--")) { usage }
+                        validComponentName(args[index]) && !args[index].startsWith("--")) { usage }
                     componentName = args[index++].lowercase()
                 }
                 "--somente-vencidos" -> {
