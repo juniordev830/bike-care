@@ -2,6 +2,13 @@
 
 ## Não publicado
 
+- Biblioteca: estatísticas do histórico por intervalo de datas inclusivo,
+  sem expor notas ou nomes de componentes.
+- Busca de componentes valida controles e Unicode antes de ajustar espaços;
+  consultas inválidas não selecionam peças e diagnósticos não reproduzem
+  nomes desconhecidos.
+
+
 - A CLI recusa arquivos de entrada não regulares e links simbólicos finais
   antes de abrir; erros de leitura não expõem caminhos.
 

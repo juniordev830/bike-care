@@ -1,50 +1,56 @@
-# Arquitetura proposta — Bike Care
+# Arquitetura — Bike Care
 
-## Objetivo
+## Núcleo local implementado (0.1.0)
 
-Registro da manutenção de bicicletas por componente e quilometragem.
+O repositório contém duas interfaces Kotlin independentes:
 
-## Escolha técnica
-
-Aplicação Android de manutenção offline com regras separadas da interface.
-
-Stack proposta: Kotlin, Jetpack Compose e Room.
-
-## Conceitos de domínio a detalhar
-
-- Bicicleta
-- Componente
-- Manutenção
-
-## Responsabilidades
-
-| Camada | Responsabilidade |
+| Componente | Responsabilidade |
 | --- | --- |
-| Entrada e interface | Receber dados, mostrar validações e apresentar o resultado |
-| Casos de uso | Coordenar cada operação do escopo inicial |
-| Domínio | Definir regras, invariantes e transformações sem depender da interface |
-| Adaptadores | Isolar arquivos, persistência e serviços externos quando forem adicionados |
+| [Main.kt](Main.kt) | Interface de terminal, leitura e validação do TSV de componentes, cálculo e filtros da previsão, saída textual/TSV/JSON |
+| [BikeCare.kt](BikeCare.kt) | Domínio imutável, cadastro e histórico de pedais/serviços, previsão e simulação, estatísticas totais/mensais/por intervalo, serialização e restauração do snapshot |
+| [BikeCareTests.kt](BikeCareTests.kt) | Testes executáveis do domínio |
+| [tests/cli.sh](tests/cli.sh) | Testes da interface de terminal |
+| [scripts/verify_package.sh](scripts/verify_package.sh) | Reconstrução e validação de pacote fonte extraído |
 
-A estrutura de código será ajustada às convenções de Kotlin; estas camadas descrevem responsabilidades e não impõem uma quantidade fixa de pastas.
-
-## Entregas por etapas
-
-1. Escrever um cenário de uso com entrada e resultado esperado.
-2. Implementar a menor operação útil e tratar entrada inválida.
-3. Concluir os demais itens do escopo inicial.
-4. Adicionar persistência ou integração somente onde o fluxo precisar.
-5. Registrar instalação, execução, validação e limitações.
+A CLI lê o odômetro e os parâmetros fornecidos pelo usuário e não altera o
+arquivo de componentes. Sua entrada TSV não é o formato versionado de snapshot
+da biblioteca. A biblioteca valida estados, retorna cópias imutáveis nas
+operações e não gerencia armazenamento, rede nem recomendações mecânicas.
+O histórico mensal e por intervalo é calculado somente sobre eventos
+registrados, sem incluir quilometragem acumulada antes do cadastro. O relatório
+por intervalo inclui ambas as datas e não expõe os campos livres dos registros.
+O mapa no [README](README.md#como-o-bike-care-funciona-hoje) apresenta os
+fluxos executáveis.
 
 ## Escopo funcional
 
-- [ ] Cadastrar bicicleta e componentes
-- [ ] Registrar quilometragem e manutenção
-- [ ] Listar serviços previstos
+- [x] Cadastrar bicicleta e componentes (biblioteca).
+- [x] Registrar quilometragem e manutenção (biblioteca).
+- [x] Listar serviços previstos (CLI e biblioteca).
+- [x] Validar, exportar e restaurar snapshots em memória (biblioteca).
+- [x] Consultar estatísticas de pedais e serviços por período (biblioteca).
 
-## Dados e integrações
+## Arquitetura móvel proposta — não implementada
 
-Não há serviços externos conectados nem dados reais neste pacote. Exemplos devem ser fictícios. Projetos que consultarem fontes públicas devem registrar a fonte, a data e as condições de uso junto dos dados importados.
+A evolução planejada é uma aplicação Android de manutenção offline com regras
+separadas da interface. Kotlin, Jetpack Compose e Room fazem parte da proposta;
+o pacote fonte atual não contém aplicativo Android nem estabelece prontidão
+para distribuição móvel.
 
-## Estado de validação
+| Camada futura | Responsabilidade |
+| --- | --- |
+| Entrada e interface | Receber dados, mostrar validações e apresentar o resultado |
+| Casos de uso | Coordenar operações de cadastro, consulta e histórico |
+| Domínio | Reutilizar as regras, invariantes e transformações existentes |
+| Adaptadores | Isolar arquivos, persistência e serviços externos quando necessários |
 
-A especificação foi preparada. Compilação e testes da aplicação ainda não se aplicam porque o código não foi implementado.
+## Dados e validação
+
+Não há serviços externos conectados, banco de dados ou dados reais no pacote.
+Exemplos usam entradas fictícias. O snapshot não é criptografado; sua gravação
+e recuperação no disco dependem da aplicação chamadora. Intervalos são
+parâmetros do usuário, não recomendações de segurança mecânica.
+
+Consulte [o guia de validação](docs/GUIA_DE_VALIDACAO.md) e os comandos
+de compilação e testes no [README](README.md#testes). O CI compila/testa a CLI,
+a biblioteca e o pacote extraído, mas não valida dispositivos Android.

@@ -17,6 +17,10 @@ Os exemplos devem usar entradas fictícias. Registrar explicitamente o que foi d
 ## Regressão prioritária
 
 Testar intervalos por quilometragem, manutenção retroativa, prévia de pedal sem mutação, importação TSV adulterada e totais por mês. Verificar a busca de componentes com espaços externos em snapshots importados: deve selecionar a grafia armazenada, recusar ajuste de espaços ambíguo e preservar a consulta de nomes comuns.
+Busca com controles antes/depois do nome deve falhar sem modificar estado.
+Para `historyStats`, verifique inclusão das datas-limite, virada de ano,
+dia bissexto, intervalos inválidos/invertidos, período vazio, período só
+com serviços, exclusão do odômetro inicial e preservação do snapshot.
 
 ## Próximos limites a resolver
 

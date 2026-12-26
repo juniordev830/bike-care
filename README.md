@@ -21,7 +21,7 @@ flowchart TD
         subgraph lib["Biblioteca de domínio"]
             api("Pedais, serviços e busca por identidade<br/>BikeCare.kt · BikeCare")
             state("Histórico e odômetro<br/>BikeCare.kt · BikeState")
-            query("Alertas e simulação<br/>BikeCare.kt · previewRide")
+            query("Alertas, simulação e estatísticas por período<br/>BikeCare.kt · previewRide / historyStats")
             api -->|"retorna novo estado"| state
             state -->|"base das consultas"| query
         end
@@ -158,7 +158,7 @@ entrada padrão e não se combina com filtros ou outros formatos.
 
 ## Nova biblioteca de domínio
 
-O arquivo `BikeCare.kt` oferece os seguintes tipos: `BikeState`, `BikeComponent`, `RideEntry`, `ServiceEntry`, `DueItem`, `DueStatus`, `RidePreview` e `BikeStats`.
+O arquivo `BikeCare.kt` oferece os seguintes tipos: `BikeState`, `BikeComponent`, `RideEntry`, `ServiceEntry`, `DueItem`, `DueStatus`, `RidePreview`, `BikeStats` e `BikeHistoryStats`.
 
 Para usar a biblioteca pela primeira vez, salve o exemplo completo abaixo
 como `ExemploBike.kt` na raiz do clone. Ele usa dados fictícios, simula um
@@ -174,6 +174,8 @@ fun main() {
     val alertas = BikeCare.forecast(bike)
     val simulacao = BikeCare.previewRide(bike, 100)
     val resumo = BikeCare.summary(bike)
+    val novembro = BikeCare.historyStats(bike, "2026-11-01", "2026-11-30")
+    check(novembro.riddenKm == 80L && novembro.rideCount == 1)
     val snapshot = BikeCare.toTsv(bike)
     val recuperado = BikeCare.fromTsv(snapshot)
     check(recuperado == bike)
@@ -210,6 +212,9 @@ ser maior que a quilometragem de última manutenção usada na previsão. Isso
 evita que o snapshot restaure alertas com uma referência anterior ao histórico.
 
 A biblioteca usa a mesma regra do TSV para identificar componentes ao cadastrar, buscar e associar serviços: converte os nomes para minúsculas sem depender do idioma do sistema. A grafia original fica no histórico; caracteres que continuam distintos após a conversão, como `i` e `ı`, não compartilham serviços. Snapshots também conservam espaços externos nos nomes. Ao registrar serviços ou remover componentes, a busca prioriza a grafia armazenada (sem distinguir maiúsculas e minúsculas). Se não houver correspondência, a conveniência de remover os espaços externos da consulta continua disponível para nomes comuns, mas uma correspondência ambígua é recusada. Assim, `" Corrente "` e `"Corrente"` em um snapshot válido não se confundem.
+Entradas de busca com controles ou Unicode incompleto são rejeitadas antes do
+ajuste de espaços; erros para componentes desconhecidos não repetem o nome
+informado.
 
 Os status de previsão são `OVERDUE` (vencido), `DUE_SOON` (próximo) e `OK`. A simulação de um pedal não modifica o odômetro. Os snapshots TSV são versionados e validados na importação. A biblioteca recusa controles ISO e caracteres Unicode incompletos para evitar conteúdo de controle ou substituição silenciosa ao gravar em UTF-8. A fábrica `create` remove espaços externos de ID e nome; a importação de snapshots preserva exatamente os campos válidos armazenados, inclusive em estados construídos diretamente.
 
@@ -256,6 +261,28 @@ A biblioteca ainda não tem interface gráfica, sincronização em nuvem, banco 
 ## Quilometragem por mês e histórico confiável
 
 A biblioteca passou a oferecer `BikeCare.monthlyMileage(state)`, que retorna um mapa ordenado de `AAAA-MM → quilômetros` com **apenas os pedais registrados** (não inclui o odômetro acumulado antes de usar o aplicativo). O resumo textual também mostra os totais mensais. Na importação de TSV, as datas dos pedais precisam estar em ordem cronológica, evitando relatórios inconsistentes. Os testes cobrem múltiplos meses, totais e rejeição de histórico adulterado.
+
+### Relatório histórico por intervalo de datas
+
+A consulta somente leitura `BikeCare.historyStats(state, from, through)`
+agrega os pedais e serviços registrados no período **incluindo ambas as datas**.
+Ela aceita datas civis válidas em `AAAA-MM-DD` (inclusive anos bissextos);
+intervalos invertidos são recusados. Por exemplo, após restaurar um snapshot
+válido:
+
+```kotlin
+val fimDoAno = BikeCare.historyStats(bike, "2026-12-31", "2027-01-01")
+println(fimDoAno.riddenKm)
+println(fimDoAno.serviceCount)
+```
+
+O resultado `BikeHistoryStats` contém quantidade de pedais, quilômetros
+registrados, maior pedal, média por pedal e número de serviços, sem incluir
+nomes de componentes, notas, odômetro inicial ou alertas de manutenção
+atuais. Um período sem pedais tem distância, maior pedal e média iguais a
+zero; ainda pode conter serviços. A consulta valida todo o estado, não
+muda o histórico nem altera o formato TSV; a CLI estática de previsão
+continua independente da biblioteca.
 
 ## Roteiro de qualidade
 
