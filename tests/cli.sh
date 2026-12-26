@@ -202,6 +202,18 @@ for control in $'\x1b' $'\x7f' $'\xc2\x9b'; do
     printf 'componente\tultima_km\tintervalo_km\nItem A\t0\t100\nItem%s31m\t0\t100\n' "$control" > "$tmp/control.tsv"
     expect_error 'Linha 3: componente contém caracteres de controle' 0 "$tmp/control.tsv" --tsv
 done
+# Unicode direction controls and line separators can disguise fields in text/TSV.
+for control in $'\u061c' $'\u200e' $'\u200f' $'\u2028' $'\u2029' $'\u202a' $'\u202b' $'\u202c' $'\u202d' $'\u202e' $'\u2066' $'\u2067' $'\u2068' $'\u2069'; do
+    printf 'componente\tultima_km\tintervalo_km\nItem A\t0\t100\n%s=fixture\t0\t100\n' "$control" > "$tmp/unicode-control.tsv"
+    cp "$tmp/unicode-control.tsv" "$tmp/unicode-control-original.tsv"
+    expect_error 'Linha 3: componente contém caracteres de controle' 0 "$tmp/unicode-control.tsv" --tsv
+    expect_error 'Uso:' 0 "$tmp/utf8-valido.tsv" --componente "${control}fixture"
+    cmp "$tmp/unicode-control.tsv" "$tmp/unicode-control-original.tsv"
+done
+# Joining characters used in scripts/emoji remain valid in ordinary names.
+printf 'componente\tultima_km\tintervalo_km\nFictício 👩‍🔧\t0\t100\n' > "$tmp/joiner.tsv"
+java -jar "$jar" 0 "$tmp/joiner.tsv" --tsv > "$tmp/saida"
+grep -Fx $'Fictício 👩‍🔧\t100\t100' "$tmp/saida" >/dev/null
 # Exact byte boundary for both file and stdin, including UTF-8 and newlines.
 python3 - "$tmp" <<'PYTEST'
 from pathlib import Path
@@ -249,4 +261,4 @@ for path in paths:
         assert str(root) not in result.stderr and path.name not in result.stderr, result
         assert regular.read_bytes() == original
 PYTEST
-echo '77 cenários CLI + verificações de caminhos OK'
+echo '106 cenários CLI + verificações de caminhos OK'
