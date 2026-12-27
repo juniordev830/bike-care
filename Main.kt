@@ -79,6 +79,16 @@ private fun spreadsheetName(name: String): String {
 }
 
 fun main(args: Array<String>) {
+    runCli(args)
+    // PrintStream registra falhas de escrita em vez de lançar IOException.
+    // Toda conclusão normal, inclusive relatórios e validação, verifica a saída.
+    if (System.out.checkError()) {
+        System.err.println("Erro: Não foi possível escrever a saída")
+        kotlin.system.exitProcess(2)
+    }
+}
+
+private fun runCli(args: Array<String>) {
     try {
         if (args.contentEquals(arrayOf("--self-test"))) {
             val result = forecast(1200, listOf(Component("Corrente", 0, 1000), Component("Freio", 1100, 500)))

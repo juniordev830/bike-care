@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- CLI verifica se a saída foi realmente escrita, devolvendo código 2 quando a gravação falha, inclusive em resumos e validação.
+
 - CLI recusa controles Unicode de direção e separadores de linha/parágrafo nos nomes e filtros de componentes, antes de gerar qualquer saída.
 
 - Empacotamento limita cada fonte a 2 MiB e tenta limpar apenas a saída

@@ -14,7 +14,7 @@ flowchart TD
         subgraph cli["Interface de terminal"]
             input("Arquivo regular, limite, UTF-8 e nomes seguros<br/>Main.kt · readComponents")
             forecast("Previsão de revisão<br/>Main.kt · forecast")
-            report("Filtros e relatório<br/>Main.kt · main")
+            report("Filtros, relatório e verificação de escrita<br/>Main.kt · runCli / main")
             input -->|"componentes validados"| forecast
             forecast -->|"prazos e saldos"| report
         end
@@ -49,7 +49,7 @@ flowchart TD
     style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642,rx:14,ry:14
 ```
 
-Há dois fluxos independentes. A [CLI](Main.kt) lê a quilometragem atual e a lista de componentes (por exemplo, [este TSV](examples/componentes.tsv)), calcula os prazos e imprime o resultado. A [biblioteca](BikeCare.kt) permite registrar pedais e serviços em um novo estado, consultar o histórico e exportar ou restaurar snapshots. O TSV de componentes da CLI não é o snapshot da biblioteca. Android, Compose e Room aparecem na [proposta de arquitetura](ARQUITETURA.md), não no código implementado.
+Há dois fluxos independentes. A [CLI](Main.kt) lê a quilometragem atual e a lista de componentes (por exemplo, [este TSV](examples/componentes.tsv)), calcula os prazos e imprime o resultado, verificando falhas de escrita na saída. A [biblioteca](BikeCare.kt) permite registrar pedais e serviços em um novo estado, consultar o histórico e exportar ou restaurar snapshots. O TSV de componentes da CLI não é o snapshot da biblioteca. Android, Compose e Room aparecem na [proposta de arquitetura](ARQUITETURA.md), não no código implementado.
 
 ## Requisitos
 
@@ -149,6 +149,12 @@ só com espaços recebem o mesmo diagnóstico. Para números, também indica a
 coluna, inclusive quando a última revisão passa da quilometragem atual,
 quando o intervalo não é positivo ou quando a soma excede a faixa de 64 bits. Veja a [especificação](docs/SPEC-DIAGNOSTICO-TSV-COMPONENTES.md).
 
+
+A CLI verifica também a gravação da saída padrão. Em caso de falha de escrita
+(por exemplo, destino cheio ou pipe interrompido), retorna código 2 e um
+diagnóstico genérico em stderr. Uma saída parcial já entregue não pode ser
+desfeita; só consuma o relatório quando o comando terminar com código 0.
+Ao redirecionar a saída, não use o arquivo de entrada como destino.
 
 Para validar o cadastro sem exibir nomes nem gerar previsão, use
 `java -jar app.jar 1200 componentes.tsv --validar`. Um cadastro com quatro

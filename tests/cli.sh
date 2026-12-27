@@ -261,4 +261,19 @@ for path in paths:
         assert str(root) not in result.stderr and path.name not in result.stderr, result
         assert regular.read_bytes() == original
 PYTEST
-echo '106 cenários CLI + verificações de caminhos OK'
+# Failed report writes must never be reported as successful (Linux simulation).
+if [[ -c /dev/full ]]; then
+    for modo in texto --tsv --resumo --validar --self-test; do
+        status=0
+        if [[ $modo == --self-test ]]; then
+            java -jar "$jar" --self-test > /dev/full 2> "$tmp/erro" || status=$?
+        elif [[ $modo == texto ]]; then
+            java -jar "$jar" 0 "$tmp/utf8-valido.tsv" > /dev/full 2> "$tmp/erro" || status=$?
+        else
+            java -jar "$jar" 0 "$tmp/utf8-valido.tsv" "$modo" > /dev/full 2> "$tmp/erro" || status=$?
+        fi
+        [[ $status == 2 ]]
+        grep -Fx 'Erro: Não foi possível escrever a saída' "$tmp/erro" >/dev/null
+    done
+fi
+echo '106 cenários CLI + verificações de caminhos e escrita OK'

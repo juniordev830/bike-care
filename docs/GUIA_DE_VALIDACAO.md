@@ -30,6 +30,7 @@ TSV não é armazenamento seguro nem sincronizado; próxima etapa: camada de per
 
 - [ ] Mudança melhora uma regra, teste ou integração real.
 - [ ] Cenários de entrada, saída e erro estão documentados.
+- [ ] Em Linux, a CLI com destino de saída simulado cheio deve falhar com código 2 nos formatos texto, TSV, resumo JSON, validação e autoteste.
 - [ ] Nada de dados pessoais, credenciais ou arquivos gerados versionados.
 - [ ] PR separado antes de alterar a principal.
 
