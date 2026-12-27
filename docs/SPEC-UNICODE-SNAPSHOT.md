@@ -6,3 +6,7 @@
   forma e conteúdo ao passar pelos bytes UTF-8 e voltar do snapshot.
 - Não muda o formato, o limite de bytes ou a CLI de componentes. A CLI
   continua tratando bytes UTF-8 inválidos no leitor, antes de fazer previsões.
+
+- O resumo humano da biblioteca torna visíveis controles de direção Unicode
+  e separadores U+2028/U+2029 nos nomes e ID, sem reescrever snapshots legados
+  nem alterar a identidade dos componentes; letras RTL e emojis válidos são preservados.

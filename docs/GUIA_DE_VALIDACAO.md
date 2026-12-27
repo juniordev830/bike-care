@@ -72,3 +72,8 @@ No empacotamento, confira a recusa de fontes acima de 2 MiB, inclusive
 quando o tamanho inicial está desatualizado. A leitura compara identidade, quantidade de links, tamanho e metadados antes/depois e caminho atual. Teste alteração concorrente, substituição de caminho e VERSION incompatível: nenhum ZIP deve ser publicado. A detecção não constitui snapshot atômico. Falhas simuladas de escrita
 devem limpar a saída parcial, preservando um destino preexistente ou
 substituído detectável. Use apenas diretórios privados e confiáveis.
+
+- Para o resumo da biblioteca, importar snapshots fictícios contendo controles
+  de direção e separadores Unicode em ID, nome e componente. O resumo deve
+  exibi-los como sequências visíveis, preservando a grafia de letras RTL, emojis
+  e os bytes originais do snapshot após reexportação.

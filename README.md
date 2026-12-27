@@ -146,7 +146,7 @@ sem link simbólico final; diretórios e FIFOs são recusados antes da abertura.
 Erros de acesso ou leitura não reproduzem o caminho informado. Use diretórios
 confiáveis: a verificação do tipo não é atômica com a abertura e não impede
 trocas concorrentes do caminho. A leitura de stdin explícita continua disponível.
-Na CLI, nomes contendo caracteres de controle ISO, inclusive escapes de terminal, controles Unicode de direção bidirecional ou separadores U+2028/U+2029 são recusados antes de qualquer saída. A mesma validação se aplica ao argumento de nome de componente; caracteres de junção (como ZWJ em emojis) continuam aceitos. Essa regra protege a apresentação textual, sem garantir ausência de confusão visual em todos os textos, e não altera o formato dos snapshots da biblioteca.
+Na CLI, nomes contendo caracteres de controle ISO, inclusive escapes de terminal, controles Unicode de direção bidirecional ou separadores U+2028/U+2029 são recusados antes de qualquer saída. A mesma validação se aplica ao argumento de nome de componente; caracteres de junção (como ZWJ em emojis) continuam aceitos. Essa regra protege a apresentação textual, sem garantir ausência de confusão visual em todos os textos, e não altera o formato dos snapshots da biblioteca. No resumo textual da biblioteca, esses mesmos controles de direção e separadores são representados por sequências visíveis `\uXXXX` em ID, nome e nomes de componentes; os snapshots e identidades permanecem originais para compatibilidade.
 
 Se o TSV tiver colunas ausentes ou números inválidos, o erro indica a linha
 física do arquivo, contando as linhas em branco. Nomes de componente vazios ou
