@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- Empacotamento rejeita alterações detectáveis das fontes e VERSION divergente antes de criar ZIP.
+
 - CLI verifica se a saída foi realmente escrita, devolvendo código 2 quando a gravação falha, inclusive em resumos e validação.
 
 - CLI recusa controles Unicode de direção e separadores de linha/parágrafo nos nomes e filtros de componentes, antes de gerar qualquer saída.

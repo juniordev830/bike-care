@@ -7,6 +7,7 @@ from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
+VERSION = "0.1.0"
 FILES = (
     "ARQUITETURA.md", "BikeCare.kt", "BikeCareTests.kt",
     "CHANGELOG.md", "Main.kt", "README.md", "VERSION",
@@ -19,11 +20,20 @@ FILES = (
 )
 
 
+def fingerprint(info, *, mixed=False):
+    # Windows path stat may expose creation time as ctime, while fstat
+    # reports change time (CPython #157671). Keep ctime in same-API checks.
+    timestamp = getattr(info, "st_birthtime_ns", info.st_ctime_ns) if mixed else info.st_ctime_ns
+    return (info.st_dev, info.st_ino, info.st_nlink, info.st_size,
+            info.st_mtime_ns, timestamp)
+
+
 def build(output: Path) -> None:
     assets = []
     for name in sorted(FILES):
         path = ROOT / name
-        if not path.is_file() or path.resolve() != path:
+        before = path.lstat()
+        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or path.resolve() != path:
             raise ValueError(f"expected a regular source file: {name}")
         flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
         flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
@@ -36,6 +46,17 @@ def build(output: Path) -> None:
             content = source.read(MAX_SOURCE_BYTES + 1)
             if len(content) > MAX_SOURCE_BYTES:
                 raise ValueError("source member exceeds 2 MiB")
+            after = os.fstat(source.fileno())
+            current = path.lstat()
+            if (len(content) != info.st_size
+                    or fingerprint(before, mixed=True) != fingerprint(info, mixed=True)
+                    or fingerprint(info) != fingerprint(after)
+                    or fingerprint(before) != fingerprint(current)
+                    or fingerprint(after, mixed=True) != fingerprint(current, mixed=True)
+                    or not stat.S_ISREG(current.st_mode) or path.resolve() != path):
+                raise ValueError("source member changed during collection")
+            if name == "VERSION" and content.decode("utf-8").strip() != VERSION:
+                raise ValueError("VERSION differs from the source bundle version")
             assets.append((name, content))
     output.parent.mkdir(parents=True, exist_ok=True)
     # The internal archive is private from creation, even with a permissive umask.
@@ -64,12 +85,9 @@ def build(output: Path) -> None:
 
 
 def main() -> None:
-    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    if version != "0.1.0":
-        raise ValueError("VERSION differs from the source bundle version")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path,
-                        default=ROOT / "dist" / f"bike-care-{version}-source.zip")
+                        default=ROOT / "dist" / f"bike-care-{VERSION}-source.zip")
     args = parser.parse_args()
     try:
         build(args.output)

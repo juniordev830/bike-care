@@ -29,6 +29,11 @@ flowchart TD
             list("Lista de componentes<br/>examples/componentes.tsv")
             snap("Snapshot de estado da biblioteca<br/>BikeCare.kt · toTsv / fromTsv")
         end
+        subgraph package["Distribuição fonte interna"]
+            source("Fontes autorizadas e VERSION")
+            bundle("Leitura verificada, ZIP privado<br/>scripts/package_source.py")
+            source -->|"confere identidade e versão"| bundle
+        end
         user -->|"odômetro e TSV"| input
         user -->|"chamadas Kotlin"| api
         list -->|"exemplo de entrada"| input
@@ -42,7 +47,7 @@ flowchart TD
     class user entry
     class input,forecast,report terminal
     class api,state,query domain
-    class list,snap storage
+    class list,snap,source,bundle storage
     style cli fill:#F1F6FD,stroke:#54779D,color:#172B41,rx:12px,ry:12px
     style lib fill:#EFF8F2,stroke:#51846D,color:#183A2B,rx:12px,ry:12px
     style data fill:#FFF6ED,stroke:#A37549,color:#462E1B,rx:12px,ry:12px
@@ -250,7 +255,7 @@ O ZIP contém apenas os fontes, exemplos fictícios, documentação e testes;
 não há JAR, runtime embutido ou dados pessoais. A criação é exclusiva (modo
 0600 ou mais restrito em POSIX) e fontes com links simbólicos ou múltiplos
 links físicos são recusadas. Cada arquivo fonte é limitado a 2 MiB, tanto
-pelo tamanho inicial quanto pelos bytes efetivamente lidos. Uma falha de
+pelo tamanho inicial quanto pelos bytes efetivamente lidos. Alterações detectáveis da origem ou de sua identidade durante a coleta interrompem a criação; o conteúdo coletado de VERSION deve corresponder à versão do pacote. Não é um snapshot atômico. Uma falha de
 geração tenta remover somente o ZIP parcial criado nesta execução, sem
 remover um destino preexistente ou substituído detectável. A limpeza não
 é atômica contra edições externas; preserve diretórios confiáveis. O verificador reconstrói o ZIP extraído e compara
