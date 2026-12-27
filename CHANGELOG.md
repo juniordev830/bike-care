@@ -2,6 +2,10 @@
 
 ## Não publicado
 
+- Restauração de snapshots informa a linha e o campo de números inválidos, sem
+  expor o conteúdo recebido ou a exceção de conversão original; erros de data
+  não repetem o valor rejeitado.
+
 - Empacotamento rejeita alterações detectáveis das fontes e VERSION divergente antes de criar ZIP.
 
 - CLI verifica se a saída foi realmente escrita, devolvendo código 2 quando a gravação falha, inclusive em resumos e validação.

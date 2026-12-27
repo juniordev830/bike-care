@@ -302,25 +302,33 @@ object BikeCare {
         val bike = parseRow(lines[1], "BIKE", 4)
         // The snapshot stores spelling exactly, unlike the convenience factory's
         // trimming behavior. Public BikeState values are valid with surrounding spaces.
-        var state = BikeState(bike[1], bike[2], bike[3].toLong())
+        var state = BikeState(bike[1], bike[2], snapshotNumber(bike[3], 2, "odometro_km"))
         val components = mutableListOf<BikeComponent>()
         val rides = mutableListOf<RideEntry>()
         val services = mutableListOf<ServiceEntry>()
-        lines.drop(2).forEach { line ->
+        lines.drop(2).forEachIndexed { index, line ->
+            val number = index + 3
             when (line.substringBefore('\t')) {
                 "COMPONENT" -> {
                     val row = parseRow(line, "COMPONENT", 5)
                     components += BikeComponent(
-                        row[1], row[2].toLong(), row[3].toLong(), row[4].toLong()
+                        row[1], snapshotNumber(row[2], number, "intervalo_km"),
+                        snapshotNumber(row[3], number, "ultima_km"),
+                        snapshotNumber(row[4], number, "aviso_km")
                     )
                 }
                 "RIDE" -> {
                     val row = parseRow(line, "RIDE", 4)
-                    rides += RideEntry(row[1], row[2].toLong(), row[3].toLong())
+                    rides += RideEntry(
+                        row[1], snapshotNumber(row[2], number, "distancia_km"),
+                        snapshotNumber(row[3], number, "odometro_km")
+                    )
                 }
                 "SERVICE" -> {
                     val row = parseRow(line, "SERVICE", 5)
-                    services += ServiceEntry(row[1], row[2], row[3].toLong(), row[4])
+                    services += ServiceEntry(
+                        row[1], row[2], snapshotNumber(row[3], number, "odometro_km"), row[4]
+                    )
                 }
                 else -> throw IllegalArgumentException("Tipo de registro desconhecido")
             }
@@ -360,6 +368,15 @@ object BikeCare {
         return lines.joinToString("\n", postfix = "\n")
     }
 
+    // Avoid NumberFormatException embedding the original value (possibly a
+    // private field or terminal control) in diagnostic messages and causes.
+    private fun snapshotNumber(value: String, line: Int, field: String): Long =
+        try {
+            value.toLong()
+        } catch (_: NumberFormatException) {
+            throw IllegalArgumentException("Linha $line: $field deve ser um inteiro de 64 bits")
+        }
+
     private fun parseRow(line: String, kind: String, count: Int): List<String> {
         val values = line.split('\t')
         require(values.size == count && values[0] == kind) { "Registro $kind inválido" }
@@ -391,8 +408,8 @@ object BikeCare {
         require(Regex("\\d{4}-\\d{2}-\\d{2}").matches(date)) { "Data deve usar AAAA-MM-DD" }
         try {
             LocalDate.parse(date)
-        } catch (error: java.time.format.DateTimeParseException) {
-            throw IllegalArgumentException("Data inválida: $date")
+        } catch (_: java.time.format.DateTimeParseException) {
+            throw IllegalArgumentException("Data inválida")
         }
     }
 

@@ -16,6 +16,9 @@ A CLI lê o odômetro e os parâmetros fornecidos pelo usuário e não altera o
 arquivo de componentes. Sua entrada TSV não é o formato versionado de snapshot
 da biblioteca. A biblioteca valida estados, retorna cópias imutáveis nas
 operações e não gerencia armazenamento, rede nem recomendações mecânicas.
+A restauração identifica erros de conversão numérica por linha e campo, sem
+repetir os valores do snapshot em exceções. Datas inválidas também não são
+reproduzidas nos diagnósticos.
 O histórico mensal e por intervalo é calculado somente sobre eventos
 registrados, sem incluir quilometragem acumulada antes do cadastro. O relatório
 por intervalo inclui ambas as datas e não expõe os campos livres dos registros.

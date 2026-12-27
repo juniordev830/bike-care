@@ -343,6 +343,52 @@ fun main() {
         "TSV rejects unknown record" to {
             fails { BikeCare.fromTsv("BIKECARE\t1\nBIKE\tx\tBike\t0\nHACK\t1\n") }
         },
+        "malformed snapshot numbers report line and field without disclosing raw values" to {
+            val valid = "BIKECARE\t1\nBIKE\tx\tBike\t100\n" +
+                "COMPONENT\tItem A\t100\t100\t10\n" +
+                "RIDE\t2026-11-08\t10\t100\n" +
+                "SERVICE\t2026-11-08\tItem A\t100\tNota fictícia\n"
+            val original = BikeCare.fromTsv(valid)
+            val marker = "FICTICIO_RESERVADO\u001b"
+            val targets = listOf(
+                Triple(2, 3, "odometro_km"),
+                Triple(3, 2, "intervalo_km"),
+                Triple(3, 3, "ultima_km"),
+                Triple(3, 4, "aviso_km"),
+                Triple(4, 2, "distancia_km"),
+                Triple(4, 3, "odometro_km"),
+                Triple(5, 3, "odometro_km")
+            )
+            for ((line, column, field) in targets) {
+                val rows = valid.lines().toMutableList()
+                val fields = rows[line - 1].split('\t').toMutableList()
+                for (invalid in listOf(marker, "9223372036854775808", "")) {
+                    fields[column] = invalid
+                    rows[line - 1] = fields.joinToString("\t")
+                    val error = runCatching {
+                        BikeCare.fromTsv(rows.joinToString("\n"))
+                    }.exceptionOrNull()
+                    check(error is IllegalArgumentException)
+                    assertEquals("Linha $line: $field deve ser um inteiro de 64 bits", error.message)
+                    check(error.cause == null)
+                }
+            }
+            assertEquals(valid, BikeCare.toTsv(original))
+        },
+        "invalid civil dates do not echo a rejected value" to {
+            val invalidDate = "2026-02-30"
+            val bike = BikeCare.create("id", "Bike", 0)
+            val failure = runCatching { BikeCare.recordRide(bike, invalidDate, 10) }.exceptionOrNull()
+            check(failure is IllegalArgumentException)
+            assertEquals("Data inválida", failure.message)
+            check(failure.cause == null)
+            val invalid = "BIKECARE\t1\nBIKE\tid\tBike\t10\nRIDE\t$invalidDate\t10\t10\n"
+            val error = runCatching { BikeCare.fromTsv(invalid) }.exceptionOrNull()
+            check(error is IllegalArgumentException)
+            assertEquals("Data inválida", error.message)
+            check(error.cause == null)
+            assertEquals(0L, bike.odometerKm)
+        },
         "TSV rejects invalid numeric fields" to {
             fails { BikeCare.fromTsv("BIKECARE\t1\nBIKE\tx\tBike\tnan\n") }
         },
