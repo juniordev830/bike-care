@@ -92,6 +92,51 @@ class PackageTest(unittest.TestCase):
                     package_source.build(output)
             self.assertFalse(output.exists())
 
+    def test_source_changes_are_refused_before_output_creation(self):
+        for operation in ("append", "replace"):
+            with self.subTest(operation=operation), tempfile.TemporaryDirectory() as directory:
+                folder = Path(directory)
+                source = folder / "README.md"
+                source.write_bytes(b"synthetic source")
+                output = folder / "bundle.zip"
+                initial = source.stat()
+                actual_fstat = os.fstat
+                changed = False
+
+                def change_after_stat(fd):
+                    nonlocal changed
+                    info = actual_fstat(fd)
+                    if not changed and os.path.samestat(initial, info):
+                        changed = True
+                        if operation == "append":
+                            with source.open("ab") as stream:
+                                stream.write(b" changed")
+                        else:
+                            replacement = folder / "replacement"
+                            replacement.write_bytes(b"synthetic replacement")
+                            replacement.replace(source)
+                    return info
+
+                with patch.object(package_source, "ROOT", folder), patch.object(package_source, "FILES", ("README.md",)), patch.object(package_source.os, "fstat", side_effect=change_after_stat):
+                    with self.assertRaises(ValueError):
+                        package_source.build(output)
+                self.assertTrue(changed)
+                self.assertFalse(output.exists())
+
+    def test_collected_version_must_match_candidate_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            output = folder / "source.zip"
+            version = folder / "VERSION"
+            version.write_text("9.0.0\n", encoding="utf-8")
+            with patch.object(package_source, "ROOT", folder), patch.object(package_source, "FILES", ("VERSION",)):
+                with self.assertRaises(ValueError):
+                    package_source.build(output)
+                self.assertFalse(output.exists())
+                version.write_text("0.1.0\n", encoding="utf-8")
+                package_source.build(output)
+            self.assertTrue(output.exists())
+
     def test_failed_archive_write_preserves_replacement(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
