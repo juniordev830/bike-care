@@ -425,6 +425,25 @@ fun main() {
                 fails { BikeCare.fromTsv("BIKECARE\t1\nBIKE\tid\t$name\t0\n") }
             }
         },
+        "summary escapes direction controls and line separators without rewriting legacy snapshots" to {
+            val controls = listOf('\u061c', '\u200e', '\u200f', '\u2028', '\u2029',
+                '\u202a', '\u202b', '\u202c', '\u202d', '\u202e', '\u2066', '\u2067', '\u2068', '\u2069')
+            for (mark in controls) {
+                val state = BikeCare.addComponent(
+                    BikeCare.create("id${mark}a", "Nome${mark} fictício 👩‍🔧 العربية", 10),
+                    "Peça${mark} fictícia", 100
+                )
+                val snapshot = BikeCare.toTsv(state)
+                val restored = BikeCare.fromTsv(snapshot)
+                val escaped = "\\u" + mark.code.toString(16).padStart(4, '0')
+                val summary = BikeCare.summary(restored)
+                check(mark !in summary) { "Raw presentation control in summary" }
+                check(summary.contains("Bicicleta: Nome${escaped} fictício 👩‍🔧 العربية (id${escaped}a)"))
+                check(summary.contains("Peça${escaped} fictícia:"))
+                assertEquals(snapshot, BikeCare.toTsv(restored))
+                assertEquals(state, restored)
+            }
+        },
         "summary is readable" to {
             val text = BikeCare.summary(sample())
             check(text.contains("MTB Aro 29"))

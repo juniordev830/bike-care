@@ -329,17 +329,30 @@ object BikeCare {
         return validateSnapshot(immutableHistories(state))
     }
 
+    // Snapshots intentionally preserve original text; escape only the human
+    // report to prevent legacy text from reordering or splitting report fields.
+    private fun visibleSummaryText(value: String): String = buildString {
+        for (character in value) {
+            if (character == '\u061C' || character in '\u200E'..'\u200F' ||
+                character in '\u2028'..'\u202E' || character in '\u2066'..'\u2069') {
+                append("\\u").append(character.code.toString(16).padStart(4, '0'))
+            } else {
+                append(character)
+            }
+        }
+    }
+
     fun summary(state: BikeState): String {
         val statistics = stats(state)
         val lines = mutableListOf(
-            "Bicicleta: ${state.name} (${state.id})",
+            "Bicicleta: ${visibleSummaryText(state.name)} (${visibleSummaryText(state.id)})",
             "Odômetro: ${state.odometerKm} km",
             "Pedais: ${statistics.rideCount} (${statistics.riddenKm} km)",
             "Serviços: ${statistics.serviceCount}",
             "Componentes vencidos: ${statistics.overdueCount}"
         )
         forecast(state).forEach {
-            lines += "${it.name}: ${it.status} | previsto=${it.dueKm} km | saldo=${it.remainingKm} km"
+            lines += "${visibleSummaryText(it.name)}: ${it.status} | previsto=${it.dueKm} km | saldo=${it.remainingKm} km"
         }
         monthlyMileage(state).forEach { (month, distance) ->
             lines += "Pedais em $month: $distance km"
