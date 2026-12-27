@@ -226,6 +226,12 @@ Entradas de busca com controles ou Unicode incompleto são rejeitadas antes do
 ajuste de espaços; erros para componentes desconhecidos não repetem o nome
 informado.
 
+Na restauração de snapshots, campos numéricos malformados ou fora da faixa
+de 64 bits identificam a linha física e o campo, sem reproduzir o valor recebido
+nem encadear a exceção original. Datas civis inválidas também são informadas sem
+expor o valor rejeitado. Isso reduz a exposição acidental de conteúdo ao registrar
+erros; a aplicação chamadora ainda deve proteger snapshots e registros de execução.
+
 Os status de previsão são `OVERDUE` (vencido), `DUE_SOON` (próximo) e `OK`. A simulação de um pedal não modifica o odômetro. Os snapshots TSV são versionados e validados na importação. A biblioteca recusa controles ISO e caracteres Unicode incompletos para evitar conteúdo de controle ou substituição silenciosa ao gravar em UTF-8. A fábrica `create` remove espaços externos de ID e nome; a importação de snapshots preserva exatamente os campos válidos armazenados, inclusive em estados construídos diretamente.
 
 ## Testes
