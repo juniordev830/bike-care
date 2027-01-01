@@ -12,9 +12,9 @@ flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         user("Uso local<br/>Terminal ou Kotlin")
         subgraph cli["Interface de terminal"]
-            input("Arquivo regular, limite, UTF-8 e nomes seguros<br/>Main.kt · readComponents")
-            forecast("Previsão de revisão<br/>Main.kt · forecast")
-            report("Filtros, relatório e verificação de escrita<br/>Main.kt · runCli / main")
+            input("Arquivo regular, caminho sem links, limite e UTF-8<br/>Main.kt · readComponents")
+            forecast("Previsão atual ou após pedal simulado<br/>Main.kt · forecast")
+            report("Filtros, agenda por saldo e relatórios<br/>Main.kt · runCli / main")
             input -->|"componentes validados"| forecast
             forecast -->|"prazos e saldos"| report
         end
@@ -31,7 +31,7 @@ flowchart TD
         end
         subgraph package["Distribuição fonte interna"]
             source("Fontes autorizadas e VERSION")
-            bundle("Leitura verificada, ZIP privado<br/>scripts/package_source.py")
+            bundle("Leitura e reconferência de fontes, ZIP privado<br/>scripts/package_source.py")
             source -->|"confere identidade e versão"| bundle
         end
         user -->|"odômetro e TSV"| input
@@ -79,6 +79,39 @@ java -jar app.jar 1200 - --resumo < examples/componentes.tsv
 Saída esperada: `{"total":2,"vencidos":1,"previstos_agora":0,"futuros":1}`.
 
 A função `forecast(current, components)` continua funcionando sem alterações.
+### Simular um pedal sem alterar os dados
+
+Informe o odômetro **atual** e use `--simular-pedal N` (1 a 1000 km) para
+antecipar os saldos após um pedal planejado. Os prazos de manutenção permanecem
+iguais; somente o odômetro de referência do relatório é projetado. O arquivo
+inteiro é validado contra o odômetro real antes da simulação.
+
+```bash
+java -jar app.jar 1200 examples/componentes.tsv --simular-pedal 50
+java -jar app.jar 1200 examples/componentes.tsv --simular-pedal 50 --resumo
+```
+
+Para comparar somente contagens de todo o cadastro antes e depois da distância
+simulada, use `--comparar-pedal` junto de `--simular-pedal`:
+
+```bash
+java -jar app.jar 1200 examples/componentes.tsv --simular-pedal 50 --comparar-pedal
+```
+
+O JSON contém `total`, os três estados em `atual` e `projetado`,
+`novos_no_limite_ou_vencidos` (saldo antes positivo e depois zero ou negativo)
+e `novos_vencidos` (saldo antes não negativo e depois negativo).
+As contagens podem se sobrepor: um componente que passa diretamente de futuro
+para vencido entra nas duas. Não inclui nomes, não grava o TSV, rejeita filtros
+e outros formatos, e representa apenas a projeção matemática dos intervalos
+cadastrados, não uma avaliação de segurança mecânica.
+
+Compatível com filtros e relatórios (inclusive TSV e resumo sem nomes); todos
+os filtros consideram o saldo projetado. Não combina com `--validar`, não
+registra pedais nem modifica o TSV. Projeções acima do limite de inteiro de
+64 bits são rejeitadas. O cálculo não substitui inspeção ou recomendações do
+fabricante.
+
 Use `--ate-km N` para listar somente os componentes cujo saldo de manutenção é
 menor ou igual a `N`, incluindo os já vencidos. O limite é um inteiro não negativo.
 
@@ -133,6 +166,24 @@ total selecionado, revisões vencidas, previstas na quilometragem atual e futura
 A opção respeita os filtros, sem mostrar os nomes dos componentes nem o odômetro.
 O TSV original não é alterado.
 
+Para planejar revisões que coincidem na mesma quilometragem, use
+`--agenda-km` para agrupar a seleção por saldo exato, em ordem crescente.
+Cada grupo apresenta somente `saldo_km` e `componentes`, sem nomes.
+Por exemplo, com duas revisões em 30 km, o grupo apresenta
+`{"saldo_km":30,"componentes":2}`. O campo `total` soma os grupos;
+uma seleção vazia produz `{"total":0,"grupos":[]}`.
+
+```sh
+java -jar app.jar 1200 examples/componentes.tsv --agenda-km --ate-km 100
+```
+
+Saldos negativos indicam atraso, zero indica prazo atual, positivos indicam
+prazo futuro. É possível simular um pedal e usar os mesmos filtros da listagem;
+os grupos refletem o saldo projetado. A agenda é exclusiva de outros formatos
+e da comparação de pedal. O arquivo inteiro é validado e preservado.
+Saldos exatos podem revelar informação de uso e não constituem anonimização
+nem recomendação de segurança mecânica.
+
 O relatório prefixa um apóstrofo em nomes que podem ser interpretados como
 fórmulas ou como campos entre aspas. A saída sem `--tsv` mantém o nome original.
 Ao importar dados de terceiros, selecione o tipo texto na coluna `componente`.
@@ -142,7 +193,7 @@ padrão a 1.000.000 de bytes, incluindo o cabeçalho, BOM e quebras de linha.
 O tamanho é verificado antes da decodificação; dados excedentes ou UTF-8
 inválido são recusados sem alterar o arquivo nem mostrar um relatório
 parcial. Caminhos de arquivos devem indicar arquivos regulares existentes,
-sem link simbólico final; diretórios e FIFOs são recusados antes da abertura.
+sem links simbólicos no arquivo ou nos diretórios intermediários; diretórios e FIFOs como entrada são recusados antes da abertura. Os componentes originais do caminho são verificados, inclusive antes de `..`; navegação por diretórios reais permanece permitida.
 Erros de acesso ou leitura não reproduzem o caminho informado. Use diretórios
 confiáveis: a verificação do tipo não é atômica com a abertura e não impede
 trocas concorrentes do caminho. A leitura de stdin explícita continua disponível.
@@ -261,7 +312,7 @@ O ZIP contém apenas os fontes, exemplos fictícios, documentação e testes;
 não há JAR, runtime embutido ou dados pessoais. A criação é exclusiva (modo
 0600 ou mais restrito em POSIX) e fontes com links simbólicos ou múltiplos
 links físicos são recusadas. Cada arquivo fonte é limitado a 2 MiB, tanto
-pelo tamanho inicial quanto pelos bytes efetivamente lidos. Alterações detectáveis da origem ou de sua identidade durante a coleta interrompem a criação; o conteúdo coletado de VERSION deve corresponder à versão do pacote. Não é um snapshot atômico. Uma falha de
+pelo tamanho inicial quanto pelos bytes efetivamente lidos. Alterações detectáveis da origem ou de sua identidade durante a coleta interrompem a criação; antes de criar o ZIP, a ferramenta reconfere todos os membros já coletados; o conteúdo coletado de VERSION deve corresponder à versão do pacote. Não é um snapshot atômico. Uma falha de
 geração tenta remover somente o ZIP parcial criado nesta execução, sem
 remover um destino preexistente ou substituído detectável. A limpeza não
 é atômica contra edições externas; preserve diretórios confiáveis. O verificador reconstrói o ZIP extraído e compara

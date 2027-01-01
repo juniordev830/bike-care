@@ -32,6 +32,46 @@ expect_error() {
     grep -F "$expected" "$tmp/erro" >/dev/null
 }
 
+# Compare current and projected status counts without revealing component names.
+cp "$fixture" "$tmp/compare-original.tsv"
+java -jar "$jar" 1200 "$fixture" --simular-pedal 50 --comparar-pedal > "$tmp/saida"
+grep -Fx '{"total":4,"atual":{"vencidos":1,"previstos_agora":1,"futuros":2},"projetado":{"vencidos":2,"previstos_agora":1,"futuros":1},"novos_no_limite_ou_vencidos":1,"novos_vencidos":1}' "$tmp/saida" >/dev/null
+java -jar "$jar" 1200 - --simular-pedal 51 --comparar-pedal < "$fixture" > "$tmp/saida"
+grep -Fx '{"total":4,"atual":{"vencidos":1,"previstos_agora":1,"futuros":2},"projetado":{"vencidos":3,"previstos_agora":0,"futuros":1},"novos_no_limite_ou_vencidos":1,"novos_vencidos":2}' "$tmp/saida" >/dev/null
+cmp "$fixture" "$tmp/compare-original.tsv"
+printf 'componente\tultima_km\tintervalo_km\n' > "$tmp/empty-compare.tsv"
+java -jar "$jar" 0 "$tmp/empty-compare.tsv" --simular-pedal 1 --comparar-pedal > "$tmp/saida"
+grep -Fx '{"total":0,"atual":{"vencidos":0,"previstos_agora":0,"futuros":0},"projetado":{"vencidos":0,"previstos_agora":0,"futuros":0},"novos_no_limite_ou_vencidos":0,"novos_vencidos":0}' "$tmp/saida" >/dev/null
+expect_error 'Uso:' 1200 "$fixture" --comparar-pedal
+for option in --validar --resumo --tsv --somente-vencidos --comparar-pedal; do
+    expect_error 'Uso:' 1200 "$fixture" --simular-pedal 50 --comparar-pedal "$option"
+done
+expect_error 'Uso:' 1200 "$fixture" --simular-pedal 50 --comparar-pedal --ate-km 100
+expect_error 'Uso:' 1200 "$fixture" --simular-pedal 50 --comparar-pedal --componente Freio
+printf 'componente\tultima_km\tintervalo_km\nFictício\t1201\t10\n' > "$tmp/compare-invalid.tsv"
+expect_error 'ultima_km deve estar entre 0 e 1200' 1200 "$tmp/compare-invalid.tsv" --simular-pedal 50 --comparar-pedal
+# Project 50 km without changing the source or accepting today's invalid odometer.
+cp "$fixture" "$tmp/antes-simulacao.tsv"
+java -jar "$jar" 1200 "$fixture" --simular-pedal 50 --resumo > "$tmp/saida"
+grep -Fx '{"total":4,"vencidos":2,"previstos_agora":1,"futuros":1}' "$tmp/saida" >/dev/null
+java -jar "$jar" 1200 - --simular-pedal 50 --somente-no-limite --tsv < "$fixture" > "$tmp/saida"
+printf 'componente\tprevisto_km\tsaldo_km\nFreio\t1250\t0\n' > "$tmp/esperado"
+diff -u "$tmp/esperado" "$tmp/saida"
+java -jar "$jar" 1200 "$fixture" --simular-pedal 1000 --componente Pneu --tsv > "$tmp/saida"
+grep -Fx $'Pneu\t1600\t-600' "$tmp/saida" >/dev/null
+java -jar "$jar" 1200 "$fixture" --simular-pedal 1 --ate-km 49 --somente-futuros --tsv > "$tmp/saida"
+grep -Fx $'Freio\t1250\t49' "$tmp/saida" >/dev/null
+cmp "$fixture" "$tmp/antes-simulacao.tsv"
+for distancia in 0 -1 1001 abc 9223372036854775808; do
+    expect_error 'Distância de simulação inválida' 1200 "$fixture" --simular-pedal "$distancia"
+done
+expect_error 'Uso:' 1200 "$fixture" --simular-pedal
+expect_error 'Uso:' 1200 "$fixture" --simular-pedal 1 --simular-pedal 2
+expect_error 'Uso:' 1200 "$fixture" --simular-pedal 1 --validar
+expect_error 'Quilometragem projetada excede' 9223372036854775807 "$fixture" --simular-pedal 1
+printf 'componente\tultima_km\tintervalo_km\nFictício\t1201\t100\n' > "$tmp/futuro-invalido.tsv"
+expect_error 'ultima_km deve estar entre 0 e 1200' 1200 "$tmp/futuro-invalido.tsv" --simular-pedal 50 --resumo
+
 # A blank name is diagnosed at its physical line before any filtered output.
 printf 'componente\tultima_km\tintervalo_km\nFreio\t1000\t250\n\n \t1000\t200\n' > "$tmp/nome-vazio.tsv"
 expect_error 'Linha 4: componente não pode estar vazio' 1200 "$tmp/nome-vazio.tsv" --somente-vencidos --tsv
@@ -249,6 +289,14 @@ if os.name == "posix":
     alias = root / "private-link.tsv"
     alias.symlink_to(regular)
     paths.append(alias)
+    parent = root / "private-linked-parent"
+    parent.symlink_to(root, target_is_directory=True)
+    paths.extend([parent / regular.name, parent / ".." / root.name / regular.name])
+    directory = root / "real-directory"
+    directory.mkdir()
+    result = subprocess.run(["java", "-jar", jar, "0", str(directory / ".." / regular.name), "--validar"],
+                            capture_output=True, text=True, timeout=5)
+    assert result.returncode == 0 and result.stdout.strip() == '{"componentes":1}', result
     fifo = root / "private-pipe.tsv"
     os.mkfifo(fifo)
     paths.append(fifo)
@@ -263,7 +311,7 @@ for path in paths:
 PYTEST
 # Failed report writes must never be reported as successful (Linux simulation).
 if [[ -c /dev/full ]]; then
-    for modo in texto --tsv --resumo --validar --self-test; do
+    for modo in texto --tsv --resumo --validar --agenda-km --self-test; do
         status=0
         if [[ $modo == --self-test ]]; then
             java -jar "$jar" --self-test > /dev/full 2> "$tmp/erro" || status=$?
@@ -276,4 +324,25 @@ if [[ -c /dev/full ]]; then
         grep -Fx 'Erro: Não foi possível escrever a saída' "$tmp/erro" >/dev/null
     done
 fi
-echo '106 cenários CLI + verificações de caminhos e escrita OK'
+# Agenda agrupa prazos iguais e preserva ordenação, filtros e entrada.
+printf 'componente\tultima_km\tintervalo_km\nA\t0\t100\nB\t0\t120\nC\t0\t150\nD\t100\t50\nE\t100\t100\n' > "$tmp/agenda.tsv"
+cp "$tmp/agenda.tsv" "$tmp/agenda-original.tsv"
+java -jar "$jar" 120 "$tmp/agenda.tsv" --agenda-km > "$tmp/saida"
+grep -Fx '{"total":5,"grupos":[{"saldo_km":-20,"componentes":1},{"saldo_km":0,"componentes":1},{"saldo_km":30,"componentes":2},{"saldo_km":80,"componentes":1}]}' "$tmp/saida"
+java -jar "$jar" 120 - --simular-pedal 30 --agenda-km --ate-km 0 < "$tmp/agenda.tsv" > "$tmp/saida"
+grep -Fx '{"total":4,"grupos":[{"saldo_km":-50,"componentes":1},{"saldo_km":-30,"componentes":1},{"saldo_km":0,"componentes":2}]}' "$tmp/saida"
+java -jar "$jar" 120 "$tmp/agenda.tsv" --agenda-km --somente-futuros --ate-km 30 > "$tmp/saida"
+grep -Fx '{"total":2,"grupos":[{"saldo_km":30,"componentes":2}]}' "$tmp/saida"
+java -jar "$jar" 120 "$tmp/agenda.tsv" --agenda-km --componente X > "$tmp/saida"
+grep -Fx '{"total":0,"grupos":[]}' "$tmp/saida"
+cmp "$tmp/agenda.tsv" "$tmp/agenda-original.tsv"
+for mode in --resumo --tsv --validar --agenda-km; do
+    expect_error 'Uso:' 120 "$tmp/agenda.tsv" --agenda-km "$mode"
+done
+expect_error 'Uso:' 120 "$tmp/agenda.tsv" --simular-pedal 3 --comparar-pedal --agenda-km
+printf 'Falso\t1\n' >> "$tmp/agenda.tsv"
+expect_error 'Linha 7: Esperadas 3 colunas' 120 "$tmp/agenda.tsv" --agenda-km --componente A
+printf 'componente\tultima_km\tintervalo_km\nMax\t0\t9223372036854775807\n' > "$tmp/agenda-max.tsv"
+java -jar "$jar" 0 "$tmp/agenda-max.tsv" --agenda-km > "$tmp/saida"
+grep -Fx '{"total":1,"grupos":[{"saldo_km":9223372036854775807,"componentes":1}]}' "$tmp/saida"
+echo '142 cenários CLI + verificações de caminhos e escrita OK'
