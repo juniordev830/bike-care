@@ -30,6 +30,7 @@ def fingerprint(info, *, mixed=False):
 
 def build(output: Path) -> None:
     assets = []
+    collected = []
     for name in sorted(FILES):
         path = ROOT / name
         before = path.lstat()
@@ -58,6 +59,13 @@ def build(output: Path) -> None:
             if name == "VERSION" and content.decode("utf-8").strip() != VERSION:
                 raise ValueError("VERSION differs from the source bundle version")
             assets.append((name, content))
+            collected.append((path, fingerprint(current)))
+    # Detect a previously collected file changing while another member is read.
+    for path, expected in collected:
+        current = path.lstat()
+        if (not stat.S_ISREG(current.st_mode) or path.resolve() != path
+                or fingerprint(current) != expected):
+            raise ValueError("source member changed during collection")
     output.parent.mkdir(parents=True, exist_ok=True)
     # The internal archive is private from creation, even with a permissive umask.
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)

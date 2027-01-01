@@ -27,7 +27,16 @@ fun forecast(current: Long, components: List<Component>): List<Service> {
 }
 
 private fun openComponentFile(name: String): InputStream {
-    val path = Path.of(name)
+    val path = Path.of(name).toAbsolutePath()
+    // Check original path components without lexical normalization: a link
+    // followed by ".." must not silently allow a different directory.
+    var prefix = path.root
+    for (index in 0 until path.nameCount - 1) {
+        prefix = prefix.resolve(path.getName(index))
+        require(Files.isDirectory(prefix, LinkOption.NOFOLLOW_LINKS)) {
+            "O TSV deve ser um arquivo regular existente, com diretórios sem links simbólicos"
+        }
+    }
     require(Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
         "O TSV deve ser um arquivo regular existente, sem link simbólico"
     }
@@ -97,9 +106,10 @@ private fun runCli(args: Array<String>) {
             check(runCatching { forecast(Long.MAX_VALUE, listOf(Component("x", Long.MAX_VALUE, 1))) }.isFailure)
             println("3 cenários OK"); return
         }
-        val usage = "Uso: java -jar app.jar KM_ATUAL (componentes.tsv|-) [--ate-km N] [--componente NOME] [--somente-vencidos|--somente-futuros|--somente-no-limite] [--tsv|--resumo|--validar]"
+        val usage = "Uso: java -jar app.jar KM_ATUAL (componentes.tsv|-) [--simular-pedal N] [--ate-km N] [--componente NOME] [--somente-vencidos|--somente-futuros|--somente-no-limite] [--tsv|--resumo|--validar|--comparar-pedal|--agenda-km]"
         require(args.size >= 2) { usage }
         var limitKm: Long? = null
+        var rideKm: Long? = null
         var componentName: String? = null
         var onlyOverdue = false
         var onlyFuture = false
@@ -107,9 +117,16 @@ private fun runCli(args: Array<String>) {
         var tsv = false
         var summary = false
         var validateOnly = false
+        var compareRide = false
+        var agendaKm = false
         var index = 2
         while (index < args.size) {
             when (args[index++]) {
+                "--simular-pedal" -> {
+                    require(rideKm == null && index < args.size && !args[index].startsWith("--")) { usage }
+                    rideKm = args[index++].toLongOrNull()?.takeIf { it in 1..1000 }
+                        ?: throw IllegalArgumentException("Distância de simulação inválida: informe 1 a 1000 km")
+                }
                 "--ate-km" -> {
                     require(limitKm == null && index < args.size && !args[index].startsWith("--")) { usage }
                     limitKm = args[index++].toLongOrNull()?.takeIf { it >= 0 }
@@ -140,6 +157,14 @@ private fun runCli(args: Array<String>) {
                     require(!summary && !tsv) { usage }
                     summary = true
                 }
+                "--comparar-pedal" -> {
+                    require(!compareRide) { usage }
+                    compareRide = true
+                }
+                "--agenda-km" -> {
+                    require(!agendaKm) { usage }
+                    agendaKm = true
+                }
                 "--validar" -> {
                     require(!validateOnly) { usage }
                     validateOnly = true
@@ -147,23 +172,54 @@ private fun runCli(args: Array<String>) {
                 else -> throw IllegalArgumentException(usage)
             }
         }
-        require(!validateOnly || (limitKm == null && componentName == null && !onlyOverdue && !onlyFuture &&
+        require(!validateOnly || (rideKm == null && limitKm == null && componentName == null && !onlyOverdue && !onlyFuture &&
             !onlyDueNow && !tsv && !summary)) { usage }
+        require(!compareRide || (rideKm != null && limitKm == null && componentName == null &&
+            !onlyOverdue && !onlyFuture && !onlyDueNow && !tsv && !summary && !validateOnly)) { usage }
+        require(!agendaKm || (!tsv && !summary && !validateOnly && !compareRide)) { usage }
         val currentKm = args[0].toLongOrNull()
             ?: throw IllegalArgumentException("KM_ATUAL deve ser um inteiro de 64 bits")
         require(currentKm >= 0) { "Quilometragem negativa" }
+        val forecastKm = rideKm?.let {
+            require(it <= Long.MAX_VALUE - currentKm) { "Quilometragem projetada excede o limite máximo" }
+            currentKm + it
+        } ?: currentKm
         val input = if (args[1] == "-") System.`in` else openComponentFile(args[1])
         val components = readComponents(input, currentKm)
         if (validateOnly) {
             println("""{"componentes":${components.size}}""")
             return
         }
-        val services = forecast(currentKm, components).filter {
+        if (compareRide) {
+            // Both odometers use the same fully validated catalogue. The original
+            // due kilometre is unchanged, so compare boundaries directly.
+            val current = forecast(currentKm, components)
+            fun counts(km: Long): String {
+                val overdue = current.count { it.dueKm < km }
+                val dueNow = current.count { it.dueKm == km }
+                return """{"vencidos":$overdue,"previstos_agora":$dueNow,"futuros":${current.size - overdue - dueNow}}"""
+            }
+            val newlyDue = current.count { it.dueKm > currentKm && it.dueKm <= forecastKm }
+            val newlyOverdue = current.count { it.dueKm >= currentKm && it.dueKm < forecastKm }
+            println("""{"total":${current.size},"atual":${counts(currentKm)},"projetado":${counts(forecastKm)},"novos_no_limite_ou_vencidos":$newlyDue,"novos_vencidos":$newlyOverdue}""")
+            return
+        }
+        val services = forecast(forecastKm, components).filter {
             (componentName == null || it.name.lowercase() == componentName) &&
                 (!onlyOverdue || it.remainingKm < 0) &&
                 (!onlyFuture || it.remainingKm > 0) &&
                 (!onlyDueNow || it.remainingKm == 0L) &&
                 (limitKm == null || it.remainingKm <= limitKm)
+        }
+        if (agendaKm) {
+            // forecast already orders by remaining distance; group equal
+            // deadlines without revealing names or recalculating the odometer.
+            val groups = services.groupingBy { it.remainingKm }.eachCount()
+            val json = groups.entries.joinToString(",") { (km, count) ->
+                """{"saldo_km":$km,"componentes":$count}"""
+            }
+            println("""{"total":${services.size},"grupos":[$json]}""")
+            return
         }
         if (summary) {
             val overdue = services.count { it.remainingKm < 0 }

@@ -81,3 +81,10 @@ substituído detectável. Use apenas diretórios privados e confiáveis.
   de direção e separadores Unicode em ID, nome e componente. O resumo deve
   exibi-los como sequências visíveis, preservando a grafia de letras RTL, emojis
   e os bytes originais do snapshot após reexportação.
+
+A agenda `--agenda-km` deve agrupar saldos iguais, ordenar os grupos
+numericamente e reconciliar a soma das contagens com `total`. Confira
+saldos negativos, zero, positivos, seleção vazia, limite de 64 bits,
+filtros e simulação. Um registro inválido fora do filtro deve impedir
+qualquer saída; os bytes da entrada permanecem inalterados. A agenda
+não estima segurança mecânica ou frequência ideal de revisão.

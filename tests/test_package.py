@@ -123,6 +123,32 @@ class PackageTest(unittest.TestCase):
                 self.assertTrue(changed)
                 self.assertFalse(output.exists())
 
+    def test_previously_collected_member_change_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            first = folder / "README.md"
+            second = folder / "VERSION"
+            first.write_bytes(b"synthetic source")
+            second.write_text("0.1.0\n", encoding="utf-8")
+            output = folder / "bundle.zip"
+            second_info = second.stat()
+            actual_fstat = os.fstat
+            changed = False
+
+            def mutate_first(fd):
+                nonlocal changed
+                info = actual_fstat(fd)
+                if not changed and os.path.samestat(second_info, info):
+                    changed = True
+                    first.write_bytes(b"synthetic replacement")
+                return info
+
+            with patch.object(package_source, "ROOT", folder), patch.object(package_source, "FILES", ("README.md", "VERSION")), patch.object(package_source.os, "fstat", side_effect=mutate_first):
+                with self.assertRaises(ValueError):
+                    package_source.build(output)
+            self.assertTrue(changed)
+            self.assertFalse(output.exists())
+
     def test_collected_version_must_match_candidate_version(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)

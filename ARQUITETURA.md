@@ -57,3 +57,10 @@ parâmetros do usuário, não recomendações de segurança mecânica.
 Consulte [o guia de validação](docs/GUIA_DE_VALIDACAO.md) e os comandos
 de compilação e testes no [README](README.md#testes). O CI compila/testa a CLI,
 a biblioteca e o pacote extraído, mas não valida dispositivos Android.
+
+### Comparação agregada da simulação
+
+A CLI valida o TSV completo usando o odômetro atual, calcula os vencimentos uma vez e compara cada limite com os dois odômetros. `--simular-pedal N --comparar-pedal` emite somente JSON de contagens, sem identificar componentes nem alterar o arquivo. Não é compatível com filtros ou outros formatos.
+
+A CLI também agrupa a previsão ordenada por saldo exato em `--agenda-km`.
+A agregação ocorre após filtros e simulação, reconciliando o total sem alterar os dados de origem.

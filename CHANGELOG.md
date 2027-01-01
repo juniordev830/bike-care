@@ -2,6 +2,10 @@
 
 ## Não publicado
 
+- CLI: agenda agregada por saldo de manutenção, combinável com filtros e simulação, sem nomes.
+
+- CLI: comparação agregada do estado atual e projetado da simulação, com contagens de transições de vencimento, sem nomes.
+
 - Restauração de snapshots informa a linha e o campo de números inválidos, sem
   expor o conteúdo recebido ou a exceção de conversão original; erros de data
   não repetem o valor rejeitado.
